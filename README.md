@@ -5,6 +5,9 @@ Workouts von Claude importieren, im ERG-Modus fahren, Fahrt als FIT-Datei für G
 optional Zwift Click (+/−) und ein Comic-Strava-Bild per Gemini („Nano Banana“).
 
 ## Starten
+**Am einfachsten:** https://nevermannsland.github.io/Radtrainer/ in Google Chrome öffnen – keine Installation nötig.
+
+Oder lokal aus dem Ordner:
 - **Mac:** Doppelklick auf `Radtrainer starten.command` (beim ersten Mal Rechtsklick → Öffnen).
 - **Windows:** Doppelklick auf `Radtrainer starten (Windows).bat` (Python von python.org empfohlen).
 
