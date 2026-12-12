@@ -1,0 +1,8 @@
+# Persönliches Foto nicht hochladen
+Christoph.jpg
+*.jpg
+*.jpeg
+*.heic
+# Erzeugtes Paket
+Radtrainer_zum_Teilen.zip
+.DS_Store

@@ -1,0 +1,9 @@
+{
+  "name": "Grundlage 60 min @ 160 W",
+  "description": "Warmup-Rampe, 60 min konstant 160 W bei 85 U/min, Cooldown-Rampe",
+  "steps": [
+    { "name": "Warmup", "duration": "10:00", "power": [50, 150], "text": "Locker einrollen" },
+    { "name": "Training", "duration": "60:00", "power": 160, "cadence": 85, "text": "Gleichmäßig bei 85 U/min" },
+    { "name": "Cooldown", "duration": "10:00", "power": [150, 50], "text": "Locker ausrollen" }
+  ]
+}

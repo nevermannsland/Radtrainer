@@ -1,0 +1,1283 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0f1115">
+<title>Radtrainer</title>
+<link rel="icon" href="icon.png">
+<style>
+  :root {
+    --bg: #0f1115; --panel: #181b22; --panel2: #20242d; --line: #2c313c;
+    --text: #e8eaef; --muted: #8b92a1; --accent: #4f9cff; --ok: #3ecf7a;
+    --warn: #ffb547; --bad: #ff5d5d;
+    --z1: #8b92a1; --z2: #4f9cff; --z3: #3ecf7a; --z4: #ffd447; --z5: #ff9a3c; --z6: #ff5d5d;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  button { font: inherit; color: inherit; background: var(--panel2); border: 1px solid var(--line);
+    border-radius: 10px; padding: 10px 14px; cursor: pointer; }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button.danger { border-color: var(--bad); color: var(--bad); }
+  button:disabled { opacity: .4; cursor: default; }
+  input, textarea { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line);
+    border-radius: 8px; padding: 8px 10px; }
+  textarea { width: 100%; min-height: 140px; font-family: ui-monospace, Menlo, monospace; font-size: 13px; }
+  .wrap { max-width: 1100px; margin: 0 auto; padding: 12px 16px 40px; }
+  header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between;
+    padding: 10px 16px; border-bottom: 1px solid var(--line); background: var(--panel); position: sticky; top: 0; z-index: 5; }
+  header h1 { font-size: 18px; margin: 0; }
+  .conn { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 999px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+  .dot.on { background: var(--ok); } .dot.busy { background: var(--warn); }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-top: 14px; }
+  .card h2 { font-size: 16px; margin: 0 0 10px; }
+  .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .muted { color: var(--muted); }
+  .small { font-size: 13px; }
+  .err { color: var(--bad); white-space: pre-wrap; }
+  .hidden { display: none !important; }
+  .wo { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; padding: 12px 0; border-top: 1px solid var(--line); }
+  .wo:first-child { border-top: 0; }
+  .wo h3 { margin: 0; font-size: 16px; }
+  .wo canvas { grid-column: 1 / -1; width: 100%; height: 56px; }
+  .badge { font-size: 12px; padding: 2px 8px; border-radius: 999px; background: var(--panel2); border: 1px solid var(--line); }
+  .badge.done { color: var(--ok); border-color: var(--ok); }
+  details summary { cursor: pointer; color: var(--muted); }
+
+  /* Fahrt */
+  .ride-top { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: end; }
+  .step-name { font-size: 26px; font-weight: 700; }
+  .step-text { color: var(--warn); font-size: 18px; min-height: 1.4em; }
+  .step-remain { font-size: 64px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-top: 12px; }
+  .tile { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+  .tile .lbl { color: var(--muted); font-size: 13px; }
+  .tile .val { font-size: 44px; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1.1; }
+  .tile .sub { color: var(--muted); font-size: 24px; font-variant-numeric: tabular-nums; line-height: 1.2; margin-top: 2px; }
+  .tile .sub b, .tile .sub span:not(#ergState) { color: var(--text, #fff); font-weight: 800; }
+  .tile.big .val { font-size: 56px; }
+  .val.ok { color: var(--ok); } .val.low { color: var(--warn); } .val.high { color: var(--bad); } .val.bad { color: var(--bad); }
+  .cad-hint { min-height: 30px; margin-top: 4px; font-size: 22px; font-weight: 800; color: var(--bad); animation: blink 1s infinite; }
+  .cad-hint:empty { animation: none; }
+  @keyframes blink { 50% { opacity: .35; } }
+  .bar { height: 8px; background: var(--panel2); border-radius: 4px; overflow: hidden; margin-top: 10px; }
+  .bar > div { height: 100%; background: var(--accent); width: 0; }
+  #rideChart { width: 100%; height: 190px; display: block; margin-top: 12px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 14px; }
+  .controls { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; margin-top: 12px; }
+  .controls button { min-width: 64px; padding: 14px 18px; font-size: 17px; }
+  .intensity { display: inline-flex; align-items: center; gap: 6px; }
+  .next { margin-top: 10px; color: var(--muted); }
+  .next b { color: var(--text); }
+  .sum { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  /* Pause mit Barista-Animation */
+  #pauseOverlay { position: fixed; inset: 0; z-index: 20; background: rgba(15,17,21,.96);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; text-align: center; }
+  #pauseOverlay h2 { font-size: 40px; margin: 0; }
+  #pauseOverlay .ptime { font-size: 56px; font-weight: 800; font-variant-numeric: tabular-nums; color: var(--warn); line-height: 1.1; }
+  #pauseOverlay svg { width: min(640px, 100%); height: auto; margin: 6px 0 10px; }
+  #pauseOverlay .controls button { font-size: 20px; padding: 16px 26px; }
+  .cafe * { transform-box: view-box; }
+  .cafe .cup { animation: cupMove 8s infinite ease-in-out; transform-box: fill-box; transform-origin: center; }
+  .cafe .fill { animation: fill 8s infinite linear; transform-box: fill-box; transform-origin: bottom; }
+  .cafe .brew { animation: brew 8s infinite; }
+  .cafe .foam { animation: foam 8s infinite; }
+  .cafe .heart { animation: heart 8s infinite; }
+  .cafe .milk { animation: milk 8s infinite; }
+  .cafe .bArm { animation: bArm 8s infinite ease-in-out; transform-origin: 0 0; }
+  .cafe .pour { animation: pour 8s infinite ease-in-out; transform-origin: 0 0; }
+  .cafe .cArm { animation: cArm 8s infinite ease-in-out; transform-origin: 0 0; }
+  .cafe .bubble { animation: bubble 8s infinite; }
+  .cafe .steam path { animation: steam 2s infinite ease-out; opacity: 0; }
+  .cafe .steam path:nth-child(2) { animation-delay: .7s; } .cafe .steam path:nth-child(3) { animation-delay: 1.4s; }
+  .cafe .wheel { animation: spin 3s infinite linear; transform-box: fill-box; transform-origin: center; }
+  @keyframes cupMove { 0% { transform: translate(0,0); opacity: 0 } 3%, 52% { transform: translate(0,0); opacity: 1 }
+    62%, 68% { transform: translate(272px,0) } 78% { transform: translate(299px,-63px) rotate(0) }
+    86% { transform: translate(299px,-63px) rotate(-30deg) } 90% { transform: translate(299px,-63px) rotate(0); opacity: 1 }
+    94%, 100% { transform: translate(299px,-63px); opacity: 0 } }
+  @keyframes fill { 0%, 6% { transform: scaleY(0) } 32%, 100% { transform: scaleY(1) } }
+  @keyframes brew { 0%, 5% { opacity: 0 } 7%, 30% { opacity: 1 } 32%, 100% { opacity: 0 } }
+  @keyframes foam { 0%, 39% { opacity: 0 } 46%, 92% { opacity: 1 } 95%, 100% { opacity: 0 } }
+  @keyframes heart { 0%, 45% { opacity: 0 } 50%, 92% { opacity: 1 } 95%, 100% { opacity: 0 } }
+  @keyframes milk { 0%, 38% { opacity: 0 } 40%, 46% { opacity: 1 } 47%, 100% { opacity: 0 } }
+  @keyframes bArm { 0%, 28% { transform: rotate(105deg) } 34%, 48% { transform: rotate(160deg) } 54%, 100% { transform: rotate(105deg) } }
+  @keyframes pour { 0%, 36% { transform: rotate(0) } 40%, 45% { transform: rotate(-28deg) } 48%, 100% { transform: rotate(0) } }
+  @keyframes cArm { 0%, 58% { transform: rotate(90deg) } 64%, 68% { transform: rotate(145deg) } 78%, 90% { transform: rotate(230deg) scaleX(.55) } 97%, 100% { transform: rotate(90deg) } }
+  @keyframes bubble { 0%, 80% { opacity: 0 } 83%, 92% { opacity: 1 } 95%, 100% { opacity: 0 } }
+  @keyframes steam { 0% { opacity: 0; transform: translateY(0) } 30% { opacity: .7 } 100% { opacity: 0; transform: translateY(-22px) } }
+  @keyframes spin { to { transform: rotate(360deg) } }
+  @media (prefers-reduced-motion: reduce) { .cafe * { animation-duration: 0s !important; } }
+  @media (max-width: 760px) {
+    #pauseOverlay h2 { font-size: 30px; } #pauseOverlay .ptime { font-size: 44px; }
+    .tiles, .sum { grid-template-columns: repeat(2, 1fr); }
+    .tile .val { font-size: 36px; } .tile.big .val { font-size: 44px; }
+    .tile .sub { font-size: 19px; }
+    .step-remain { font-size: 48px; } .step-name { font-size: 20px; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🚴 Radtrainer</h1>
+  <div class="conn">
+    <button id="btnTrainer" class="chip"><span class="dot" id="dotTrainer"></span><span id="lblTrainer">Trainer verbinden</span></button>
+    <button id="btnHr" class="chip"><span class="dot" id="dotHr"></span><span id="lblHr">Pulsgurt verbinden</span></button>
+    <button id="btnCad" class="chip"><span class="dot" id="dotCad"></span><span id="lblCad">Trittfrequenzsensor verbinden</span></button>
+    <button id="btnClick" class="chip" title="Zwift Click: + / − steuert die Intensität"><span class="dot" id="dotClick"></span><span id="lblClick">Zwift Click verbinden</span></button>
+    <button id="btnDemo" class="chip" title="Simulierter Trainer zum Ausprobieren">Demo</button>
+  </div>
+</header>
+
+<div class="wrap">
+  <div id="noBt" class="card hidden"><b>Bluetooth nicht verfügbar.</b>
+    Bitte die App in <b>Google Chrome</b> öffnen (Mac oder Android). Safari und Firefox unterstützen kein Web Bluetooth.
+    Zum Ausprobieren geht der Demo-Modus trotzdem.</div>
+
+  <div id="recoverBox" class="card hidden">
+    <h2>Unterbrochene Fahrt gefunden</h2>
+    <div class="row"><span class="muted" id="recoverInfo"></span>
+      <button class="primary" id="btnRecover">Als FIT speichern</button>
+      <button id="btnRecoverDiscard">Verwerfen</button></div>
+  </div>
+
+  <!-- BIBLIOTHEK -->
+  <section id="viewLib">
+    <div class="card">
+      <h2>Workout von Claude importieren</h2>
+      <p class="muted small" style="margin-top:0">Claudes Antwort (oder nur den JSON-Block) hier einfügen, eine .json-Datei öffnen oder hierher ziehen.</p>
+      <textarea id="importText" placeholder='{ "name": "...", "steps": [ ... ] }'></textarea>
+      <div class="row" style="margin-top:8px">
+        <button class="primary" id="btnImport">Importieren</button>
+        <button id="btnPaste">Aus Zwischenablage</button>
+        <label><button id="btnFile" type="button">Datei öffnen…</button>
+          <input type="file" id="fileInput" accept=".json,.txt,application/json" class="hidden"></label>
+      </div>
+      <div id="importMsg" class="small" style="margin-top:8px"></div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">Meine Trainings</h2>
+        <label class="small muted">FTP (für Zonenfarben): <input id="ftp" type="number" min="50" max="600" style="width:80px"> W</label>
+      </div>
+      <div id="libList"></div>
+    </div>
+
+    <div class="card">
+      <h2>Letzte Fahrten</h2>
+      <div id="histList" class="small"></div>
+    </div>
+  </section>
+
+  <!-- FAHRT -->
+  <section id="viewRide" class="hidden">
+    <div class="ride-top" style="margin-top:12px">
+      <div>
+        <div class="muted small" id="rideTitle"></div>
+        <div class="step-name" id="stepName">–</div>
+        <div class="step-text" id="stepText"></div>
+      </div>
+      <div style="text-align:right">
+        <div class="muted small">Intervall verbleibend</div>
+        <div class="step-remain" id="stepRemain">0:00</div>
+      </div>
+    </div>
+    <div class="bar"><div id="stepBar"></div></div>
+
+    <div class="tiles">
+      <div class="tile big"><div class="lbl">Leistung (3 s)</div><div class="val" id="vPower">–</div><div class="sub">Ziel <b id="vTarget">–</b> W <span id="ergState"></span></div></div>
+      <div class="tile big"><div class="lbl">Trittfrequenz</div><div class="val" id="vCad">–</div><div class="sub">Ziel <b id="vCadTarget">–</b> U/min</div><div class="cad-hint" id="cadHint"></div></div>
+      <div class="tile"><div class="lbl">Herzfrequenz</div><div class="val" id="vHr">–</div><div class="sub">Ø <span id="vHrAvg">–</span> bpm</div></div>
+      <div class="tile"><div class="lbl">Gesamtzeit</div><div class="val" id="vElapsed">0:00</div><div class="sub">noch <span id="vTotalRemain">–</span></div></div>
+    </div>
+    <div class="next" id="nextStep"></div>
+
+    <canvas id="rideChart"></canvas>
+
+    <div class="controls">
+      <button id="btnPrev" title="Vorheriges Intervall">⏮</button>
+      <button id="btnStart" class="primary">▶ Start</button>
+      <button id="btnNext" title="Nächstes Intervall">⏭</button>
+      <span class="intensity"><button id="btnIntDown">−</button><span id="vIntensity" style="min-width:56px;text-align:center">100 %</span><button id="btnIntUp">+</button></span>
+      <button id="btnStop" class="danger">Beenden</button>
+    </div>
+    <p class="muted small" style="text-align:center">Tasten: Leertaste = Start/Pause · ←/→ = Intervall · ↑/↓ = Intensität ±5 %</p>
+  </section>
+
+  <!-- ZUSAMMENFASSUNG -->
+  <section id="viewSum" class="hidden">
+    <div class="card">
+      <h2 id="sumTitle">Fahrt beendet</h2>
+      <div class="sum" id="sumGrid"></div>
+      <div class="row" style="margin-top:14px">
+        <button class="primary" id="btnFit">FIT-Datei herunterladen</button>
+        <a href="https://connect.garmin.com/modern/import-data" target="_blank" rel="noopener"><button type="button">Garmin Connect Import öffnen ↗</button></a>
+        <button id="btnBack">Zur Übersicht</button>
+      </div>
+      <p class="muted small">In Garmin Connect: „Daten importieren“ → die heruntergeladene .fit-Datei auswählen → Importieren.</p>
+    </div>
+    <div class="card">
+      <h2>🎨 Strava-Bild</h2>
+      <div class="row">
+        <button class="primary" id="btnArt">Bild erstellen</button>
+        <button id="btnArtDl" class="hidden">Herunterladen</button>
+        <button id="btnArtShare" class="hidden">Teilen…</button>
+        <label class="small muted"><input type="checkbox" id="artOverlay"> Exakte Werte zusätzlich unten einblenden</label>
+      </div>
+      <div id="artMsg" class="small muted" style="margin-top:8px"></div>
+      <img id="artImg" class="hidden" alt="Strava-Bild" style="margin-top:10px;max-width:100%;max-height:80vh;border-radius:12px;display:block">
+      <details style="margin-top:10px"><summary class="small muted">Einstellungen (Gemini)</summary>
+        <div class="row small" style="margin-top:8px">
+          <label>API-Schlüssel: <input id="gemKey" type="password" style="width:300px" placeholder="aus aistudio.google.com"></label>
+          <label>Modell: <select id="gemModel">
+            <option value="gemini-3-pro-image-preview">Nano Banana Pro (beste Schrift &amp; Gesicht)</option>
+            <option value="gemini-2.5-flash-image">Nano Banana (günstiger, schneller)</option>
+          </select></label>
+          <label>Eigenes Modell: <input id="gemModelCustom" style="width:220px" placeholder="optional, überschreibt Auswahl"></label>
+        </div>
+        <div class="row small" style="margin-top:8px">
+          <span>Dein Foto (für das Gesicht):</span>
+          <img id="faceThumb" class="hidden" alt="" style="width:56px;height:56px;object-fit:cover;border-radius:50%">
+          <button type="button" id="btnFace">Foto auswählen…</button>
+          <input type="file" id="faceInput" accept="image/*" class="hidden">
+        </div>
+        <p class="muted small">Am besten ein gut ausgeleuchtetes Porträt von vorne. Foto, Schlüssel und Einstellungen bleiben nur in diesem Browser.</p>
+      </details>
+    </div>
+  </section>
+</div>
+
+<!-- PAUSE -->
+<div id="pauseOverlay" class="hidden">
+  <h2>☕ Pause</h2>
+  <div class="ptime" id="pauseTime">0:00</div>
+  <svg class="cafe" viewBox="0 0 600 280" role="img" aria-label="Ein Barista macht einen Cappuccino und reicht ihn einem Rennradfahrer">
+    <!-- Wand & Boden -->
+    <rect x="0" y="0" width="600" height="262" fill="#1b1f27"/>
+    <rect x="0" y="262" width="600" height="18" fill="#2a2f3a"/>
+    <rect x="22" y="18" width="128" height="34" rx="6" fill="#2c313c"/>
+    <text x="86" y="41" text-anchor="middle" fill="#ffb547" font-size="16" font-weight="700" font-family="sans-serif">BIKE CAFÉ</text>
+
+    <!-- Espressomaschine -->
+    <rect x="34" y="92" width="96" height="76" rx="8" fill="#c9ced6"/>
+    <rect x="40" y="98" width="84" height="16" rx="4" fill="#9aa1ad"/>
+    <rect x="70" y="114" width="20" height="10" fill="#5c626e"/>
+    <rect x="76" y="124" width="8" height="6" fill="#3b404a"/>
+    <circle cx="112" cy="106" r="4" fill="#ff5d5d"/>
+    <line class="brew" x1="80" y1="130" x2="80" y2="152" stroke="#6f4e37" stroke-width="3" stroke-dasharray="4 3"/>
+    <line class="milk" x1="92" y1="144" x2="84" y2="152" stroke="#f5e6d3" stroke-width="4" stroke-linecap="round"/>
+
+    <!-- Barista (hinter der Theke) -->
+    <g>
+      <rect x="140" y="104" width="40" height="80" rx="10" fill="#6b4f3a"/>
+      <rect x="146" y="118" width="28" height="60" rx="4" fill="#f4f4f4"/>
+      <circle cx="160" cy="86" r="18" fill="#f1c27d"/>
+      <path d="M142 80 Q160 58 178 80 L178 74 Q160 52 142 74 Z" fill="#222"/>
+      <circle cx="154" cy="86" r="2" fill="#222"/><circle cx="166" cy="86" r="2" fill="#222"/>
+      <path d="M153 93 Q160 99 167 93" stroke="#222" stroke-width="2" fill="none"/>
+      <g transform="translate(160,118)"><g class="bArm">
+        <line x1="0" y1="0" x2="60" y2="0" stroke="#6b4f3a" stroke-width="9" stroke-linecap="round"/>
+        <circle cx="60" cy="0" r="5" fill="#f1c27d"/>
+        <g transform="translate(60,0) rotate(-160)"><g class="pour">
+          <path d="M-10 -6 L-16 -10 L-8 -10 L8 -10 L8 14 L-8 14 Z" fill="#c9ced6" stroke="#9aa1ad" stroke-width="1.5"/>
+        </g></g>
+      </g></g>
+    </g>
+
+    <!-- Theke -->
+    <rect x="20" y="168" width="330" height="94" fill="#5a3e2b"/>
+    <rect x="14" y="162" width="342" height="10" rx="3" fill="#8a6244"/>
+
+    <!-- Rennrad -->
+    <g stroke="#4f9cff" stroke-width="4" fill="none" stroke-linecap="round">
+      <g class="wheel"><circle cx="465" cy="228" r="30" stroke="#ddd" stroke-width="3"/><line x1="465" y1="198" x2="465" y2="258" stroke="#666" stroke-width="1"/><line x1="435" y1="228" x2="495" y2="228" stroke="#666" stroke-width="1"/></g>
+      <g class="wheel"><circle cx="565" cy="228" r="30" stroke="#ddd" stroke-width="3"/><line x1="565" y1="198" x2="565" y2="258" stroke="#666" stroke-width="1"/><line x1="535" y1="228" x2="595" y2="228" stroke="#666" stroke-width="1"/></g>
+      <path d="M465 228 L500 228 L488 188 Z M500 228 L548 190 L488 188 M548 190 L565 228"/>
+      <path d="M484 180 L496 180" stroke="#222" stroke-width="6"/>
+      <path d="M548 190 L546 176 L560 176 Q566 186 556 190" stroke="#ddd" stroke-width="3"/>
+    </g>
+
+    <!-- Radfahrer -->
+    <g>
+      <rect x="388" y="172" width="11" height="88" rx="5" fill="#222"/>
+      <rect x="403" y="172" width="11" height="88" rx="5" fill="#222"/>
+      <rect x="384" y="104" width="34" height="74" rx="10" fill="#4f9cff"/>
+      <rect x="384" y="132" width="34" height="8" fill="#ffd447"/>
+      <line x1="416" y1="112" x2="426" y2="158" stroke="#4f9cff" stroke-width="9" stroke-linecap="round"/>
+      <circle cx="426" cy="160" r="5" fill="#f1c27d"/>
+      <circle cx="400" cy="88" r="16" fill="#f1c27d"/>
+      <path d="M383 86 Q384 64 404 66 Q420 70 419 86 Z" fill="#ff5d5d"/>
+      <rect x="386" y="86" width="22" height="5" rx="2" fill="#222" opacity=".85"/>
+      <path d="M392 97 Q398 102 404 97" stroke="#222" stroke-width="2" fill="none"/>
+    </g>
+
+    <!-- Tasse (wandert von der Maschine zum Radfahrer) -->
+    <g class="cup"><g transform="translate(80,168)">
+      <g class="steam" stroke="#ddd" stroke-width="2" fill="none" stroke-linecap="round">
+        <path d="M-5 -22 q-4 -6 0 -12"/><path d="M0 -22 q4 -6 0 -12"/><path d="M5 -22 q-4 -6 0 -12"/>
+      </g>
+      <ellipse cx="0" cy="0" rx="17" ry="3" fill="#e8e8e8"/>
+      <path d="M11 -14 q9 0 7 7 q-2 5 -9 4" stroke="#fff" stroke-width="3" fill="none"/>
+      <clipPath id="cupClip"><path d="M-12 -18 L12 -18 L8 0 L-8 0 Z"/></clipPath>
+      <path d="M-12 -18 L12 -18 L8 0 L-8 0 Z" fill="#fff"/>
+      <rect class="fill" x="-12" y="-17" width="24" height="17" fill="#6f4e37" clip-path="url(#cupClip)"/>
+      <ellipse class="foam" cx="0" cy="-17" rx="11.5" ry="2.8" fill="#f5e6d3"/>
+      <path class="heart" d="M0 -15.5 l-3 -2 a1.6 1.6 0 0 1 3 -1 a1.6 1.6 0 0 1 3 1 z" fill="#a0704f"/>
+    </g></g>
+
+    <!-- Arm des Radfahrers (greift die Tasse) -->
+    <g transform="translate(400,122)"><g class="cArm">
+      <line x1="0" y1="0" x2="58" y2="0" stroke="#4f9cff" stroke-width="9" stroke-linecap="round"/>
+      <circle cx="58" cy="0" r="5" fill="#f1c27d"/>
+    </g></g>
+
+    <!-- Sprechblase -->
+    <g class="bubble">
+      <rect x="430" y="40" width="92" height="32" rx="14" fill="#fff"/>
+      <path d="M440 70 L430 82 L452 70 Z" fill="#fff"/>
+      <text x="476" y="62" text-anchor="middle" font-size="16" font-weight="700" font-family="sans-serif" fill="#222">Ahh! ☕</text>
+    </g>
+  </svg>
+  <div class="muted" id="pauseInfo"></div>
+  <div class="controls">
+    <button class="primary" id="btnResume">▶ Weiter</button>
+    <button class="danger" id="btnPauseStop">Training beenden</button>
+  </div>
+  <p class="muted small">Widerstand während der Pause gelockert · Leertaste = weiter</p>
+</div>
+
+<script>
+'use strict';
+/* =========================================================================
+   Hilfsfunktionen
+   ========================================================================= */
+const $ = id => document.getElementById(id);
+const fmt = s => { s = Math.max(0, Math.round(s)); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60;
+  return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`; };
+const store = {
+  get(k, d) { try { const v = localStorage.getItem('rt.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+  set(k, v) { try { localStorage.setItem('rt.' + k, JSON.stringify(v)); return true; } catch { return false; } },
+  del(k) { try { localStorage.removeItem('rt.' + k); } catch {} }
+};
+const avg = a => { const v = a.filter(x => x != null); return v.length ? v.reduce((s, x) => s + x, 0) / v.length : null; };
+const max = a => { const v = a.filter(x => x != null); return v.length ? Math.max(...v) : null; };
+function normPower(p) {
+  if (p.length < 30) return avg(p);
+  let sum = 0, roll = [], acc = 0, n = 0;
+  for (const x of p) { roll.push(x || 0); sum += x || 0; if (roll.length > 30) sum -= roll.shift();
+    if (roll.length === 30) { acc += Math.pow(sum / 30, 4); n++; } }
+  return Math.pow(acc / n, 0.25);
+}
+
+/* =========================================================================
+   Workout-Format einlesen
+   ========================================================================= */
+function parseDuration(v, where) {
+  if (typeof v === 'number' && v > 0) return Math.round(v);
+  if (typeof v === 'string') {
+    const s = v.trim().toLowerCase();
+    let m;
+    if ((m = s.match(/^(\d+):(\d{1,2})(?::(\d{1,2}))?$/))) return m[3] != null ? +m[1] * 3600 + +m[2] * 60 + +m[3] : +m[1] * 60 + +m[2];
+    if ((m = s.match(/^(\d+(?:[.,]\d+)?)\s*(s|sek|sec|min|m|h)$/))) {
+      const n = parseFloat(m[1].replace(',', '.')); return Math.round(n * ({ s: 1, sek: 1, sec: 1, min: 60, m: 60, h: 3600 })[m[2]]);
+    }
+  }
+  throw new Error(`${where}: ungültige Dauer "${v}" (Sekunden als Zahl oder "mm:ss")`);
+}
+function parsePower(v, where) {
+  if (typeof v === 'number' && v >= 0) return [v, v];
+  if (Array.isArray(v) && v.length === 2 && v.every(x => typeof x === 'number' && x >= 0)) return v;
+  throw new Error(`${where}: "power" muss eine Wattzahl oder [Start, Ende] sein`);
+}
+function parseCadence(v) {
+  if (v == null) return null;
+  if (typeof v === 'number') return [v, v, v];   // Einzelwert: Toleranz ±5 % (siehe cadInfo)
+  if (Array.isArray(v) && v.length === 2) return [v[0], v[1], Math.round((v[0] + v[1]) / 2)];
+  return null;
+}
+// Liefert Zielwert und erlaubten Bereich der Trittfrequenz.
+// Einzelwert → ±5 %; Bereich [min, max] → genau dieser Bereich.
+// Erkennt auch das alte gespeicherte Format [v-5, v+5, v] als Einzelwert.
+function cadInfo(c) {
+  if (!c) return null;
+  const [a, b, t] = c;
+  const single = a === b || (b - a === 10 && t === a + 5);
+  return single ? { single: true, target: t, lo: t * 0.95, hi: t * 1.05 }
+                : { single: false, target: t, min: a, max: b, lo: a, hi: b };
+}
+function flattenSteps(steps, where = 'steps') {
+  if (!Array.isArray(steps) || !steps.length) throw new Error(`${where}: keine Intervalle gefunden`);
+  const out = [];
+  steps.forEach((st, i) => {
+    const w = `${where}[${i + 1}]`;
+    if (st.repeat != null) {
+      const n = parseInt(st.repeat, 10); if (!(n >= 1)) throw new Error(`${w}: "repeat" muss ≥ 1 sein`);
+      const inner = flattenSteps(st.steps, w);
+      for (let r = 1; r <= n; r++) inner.forEach(s => out.push({ ...s, name: `${s.name} (${r}/${n})` }));
+    } else {
+      out.push({
+        name: st.name || `Intervall ${i + 1}`,
+        duration: parseDuration(st.duration, w),
+        power: parsePower(st.power, w),
+        cadence: parseCadence(st.cadence),
+        text: st.text || ''
+      });
+    }
+  });
+  return out;
+}
+function extractJson(text) {
+  let t = text.trim();
+  const fence = t.match(/```(?:json)?\s*([\s\S]*?)```/i);
+  if (fence) t = fence[1].trim();
+  const a = t.search(/[\[{]/);
+  if (a < 0) throw new Error('Kein JSON gefunden.');
+  const end = Math.max(t.lastIndexOf('}'), t.lastIndexOf(']'));
+  return JSON.parse(t.slice(a, end + 1));
+}
+function parseWorkouts(text) {
+  let data = extractJson(text);
+  if (data && Array.isArray(data.workouts)) data = data.workouts;
+  if (!Array.isArray(data)) data = [data];
+  return data.map((w, i) => {
+    if (!w || typeof w !== 'object') throw new Error(`Workout ${i + 1}: ungültig`);
+    const flat = flattenSteps(w.steps, `"${w.name || 'Workout ' + (i + 1)}"`);
+    return {
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
+      name: w.name || `Workout ${i + 1}`, date: w.date || null, description: w.description || '',
+      steps: flat, total: flat.reduce((s, x) => s + x.duration, 0), addedAt: Date.now(), done: false
+    };
+  });
+}
+
+/* =========================================================================
+   Bluetooth: FTMS-Trainer, Cycling Power (Fallback), Herzfrequenz
+   ========================================================================= */
+const FTMS = 0x1826, CPS = 0x1818, HRS = 0x180D, CSC = 0x1816;
+const live = { power: null, cadence: null, speed: null, hr: null, pBuf: [] };
+
+class Trainer {
+  constructor() { this.device = null; this.cp = null; this.erg = false; this.queue = Promise.resolve();
+    this.pending = null; this.lastTarget = null; this.wantTarget = null; this.connected = false; this.manualDisconnect = false;
+    this.crank = null; }
+  async connect() {
+    this.device = await navigator.bluetooth.requestDevice({
+      filters: [{ services: [FTMS] }, { services: [CPS] }], optionalServices: [FTMS, CPS, HRS]
+    });
+    this.device.addEventListener('gattserverdisconnected', () => this.onDisconnect());
+    await this.setup();
+  }
+  async setup() {
+    setTrainerUi('busy', 'Verbinde…');
+    const server = await this.device.gatt.connect();
+    let ftms = null; try { ftms = await server.getPrimaryService(FTMS); } catch {}
+    if (ftms) {
+      const ibd = await ftms.getCharacteristic(0x2AD2);
+      ibd.addEventListener('characteristicvaluechanged', e => this.onIbd(e.target.value));
+      await ibd.startNotifications();
+      try {
+        this.cp = await ftms.getCharacteristic(0x2AD9);
+        this.cp.addEventListener('characteristicvaluechanged', e => this.onCpResponse(e.target.value));
+        await this.cp.startNotifications();
+        await this.command([0x00]);           // Request Control
+        await this.command([0x07]);           // Start/Resume
+        this.erg = true;
+      } catch (err) { console.warn('ERG nicht verfügbar', err); this.erg = false; }
+      try {
+        const st = await ftms.getCharacteristic(0x2ADA);
+        st.addEventListener('characteristicvaluechanged', e => { if (e.target.value.getUint8(0) === 0xFF) this.reclaim(); });
+        await st.startNotifications();
+      } catch {}
+    } else {
+      const cps = await server.getPrimaryService(CPS);
+      const m = await cps.getCharacteristic(0x2A63);
+      m.addEventListener('characteristicvaluechanged', e => this.onCps(e.target.value));
+      await m.startNotifications();
+      this.erg = false;
+    }
+    this.connected = true;
+    setTrainerUi('on', (this.device.name || 'Trainer') + (this.erg ? ' · ERG' : ' · nur Anzeige'));
+    this.lastTarget = null;
+    if (this.wantTarget != null) this.setTarget(this.wantTarget);
+  }
+  async reclaim() { try { await this.command([0x00]); await this.command([0x07]); this.lastTarget = null;
+    if (this.wantTarget != null) this.setTarget(this.wantTarget); } catch {} }
+  onIbd(dv) {
+    const f = dv.getUint16(0, true); let o = 2; const L = dv.byteLength;
+    const has = n => o + n <= L;
+    if (!(f & 1) && has(2)) { live.speed = dv.getUint16(o, true) / 100; o += 2; }
+    if (f & 2) o += 2;
+    if ((f & 4) && has(2)) { if (!cad.connected) live.cadence = dv.getUint16(o, true) / 2; o += 2; } else if (f & 4) o += 2;
+    if (f & 8) o += 2;
+    if (f & 16) o += 3;
+    if (f & 32) o += 2;
+    if ((f & 64) && has(2)) { live.power = dv.getInt16(o, true); o += 2; pushPower(live.power); } else if (f & 64) o += 2;
+    if (f & 128) o += 2;
+    if (f & 256) o += 5;
+    if ((f & 512) && has(1) && !hrm.connected) { const h = dv.getUint8(o); if (h > 0) live.hr = h; }
+    live.lastData = Date.now();
+  }
+  onCps(dv) {
+    const f = dv.getUint16(0, true); let o = 2;
+    live.power = dv.getInt16(o, true); o += 2; pushPower(live.power);
+    if (f & 1) o += 1; if (f & 4) o += 2; if (f & 16) o += 6;
+    if ((f & 32) && o + 4 <= dv.byteLength && !cad.connected) {
+      const revs = dv.getUint16(o, true), t = dv.getUint16(o + 2, true);
+      if (this.crank) {
+        const dr = (revs - this.crank.revs + 65536) % 65536, dt = ((t - this.crank.t + 65536) % 65536) / 1024;
+        if (dt > 0) { live.cadence = Math.round(dr / dt * 60); this.crank = { revs, t, at: Date.now() }; }
+        else if (Date.now() - this.crank.at > 2500) live.cadence = 0;
+      } else this.crank = { revs, t, at: Date.now() };
+    }
+    live.speed = null; live.lastData = Date.now();
+  }
+  onCpResponse(dv) {
+    if (dv.getUint8(0) !== 0x80 || !this.pending) return;
+    const ok = dv.getUint8(2) === 1; const p = this.pending; this.pending = null;
+    ok ? p.resolve() : p.reject(new Error('Trainer lehnt Befehl ab: ' + dv.getUint8(1)));
+  }
+  command(bytes) {
+    const run = () => new Promise(async (resolve, reject) => {
+      const timer = setTimeout(() => { this.pending = null; reject(new Error('Timeout')); }, 3000);
+      this.pending = { resolve: () => { clearTimeout(timer); resolve(); }, reject: e => { clearTimeout(timer); reject(e); } };
+      try {
+        const data = new Uint8Array(bytes);
+        if (this.cp.writeValueWithResponse) await this.cp.writeValueWithResponse(data); else await this.cp.writeValue(data);
+      } catch (e) { clearTimeout(timer); this.pending = null; reject(e); }
+    });
+    const p = this.queue.then(run, run); this.queue = p.catch(() => {}); return p;
+  }
+  setTarget(w) {
+    this.wantTarget = w;
+    if (!this.connected || !this.erg) return;
+    w = Math.max(0, Math.min(2000, Math.round(w)));
+    if (w === this.lastTarget) return;
+    this.lastTarget = w;
+    this.command([0x05, w & 0xFF, (w >> 8) & 0xFF]).catch(e => { console.warn(e); this.lastTarget = null; });
+  }
+  release() { this.wantTarget = null; if (this.connected && this.erg) this.command([0x08, 0x01]).catch(() => {}); this.lastTarget = null; }
+  async onDisconnect() {
+    this.connected = false; this.cp = null; this.pending = null; live.power = live.speed = null;
+    if (!cad.connected) live.cadence = null;
+    if (this.manualDisconnect) { setTrainerUi('', 'Trainer verbinden'); return; }
+    for (let i = 1; i <= 10; i++) {
+      setTrainerUi('busy', `Verbindung verloren – Versuch ${i}…`);
+      await new Promise(r => setTimeout(r, 2000));
+      try { await this.setup(); return; } catch (e) { console.warn(e); }
+    }
+    setTrainerUi('', 'Trainer getrennt – neu verbinden');
+  }
+  disconnect() { this.manualDisconnect = true; try { this.device.gatt.disconnect(); } catch {} }
+}
+
+class DemoTrainer {
+  constructor() { this.connected = true; this.erg = true; this.target = 100; this.p = 0; this.wantTarget = null;
+    this.iv = setInterval(() => {
+      const t = this.target || 100;
+      this.p += (t - this.p) * 0.35 + (Math.random() - .5) * 12; live.power = Math.max(0, Math.round(this.p)); pushPower(live.power);
+      const cad = ride.step && ride.step.cadence ? ride.step.cadence[2] : 88;
+      if (!cadSensor.connected) live.cadence = Math.round(cad + (Math.random() - .5) * 6); live.speed = 20 + this.p / 12;
+      if (!hrm.connected) live.hr = Math.round(90 + this.p / 3.2 + (Math.random() - .5) * 3);
+      live.lastData = Date.now();
+    }, 1000); }
+  setTarget(w) { this.target = w; this.wantTarget = w; }
+  release() {}
+  disconnect() { clearInterval(this.iv); this.connected = false; live.power = live.speed = null;
+    if (!cadSensor.connected) live.cadence = null; if (!hrm.connected) live.hr = null; }
+}
+
+const hrm = {
+  connected: false, device: null,
+  async connect() {
+    this.device = await navigator.bluetooth.requestDevice({ filters: [{ services: [HRS] }] });
+    this.device.addEventListener('gattserverdisconnected', () => this.onDisconnect());
+    await this.setup();
+  },
+  async setup() {
+    setHrUi('busy', 'Verbinde…');
+    const s = await this.device.gatt.connect();
+    const c = await (await s.getPrimaryService(HRS)).getCharacteristic(0x2A37);
+    c.addEventListener('characteristicvaluechanged', e => { const v = e.target.value; const f = v.getUint8(0);
+      const h = (f & 1) ? v.getUint16(1, true) : v.getUint8(1); live.hr = h > 0 ? h : null; });
+    await c.startNotifications();
+    this.connected = true; setHrUi('on', this.device.name || 'Pulsgurt');
+  },
+  async onDisconnect() {
+    this.connected = false; live.hr = null;
+    for (let i = 1; i <= 10; i++) { setHrUi('busy', `Puls getrennt – Versuch ${i}…`);
+      await new Promise(r => setTimeout(r, 2000)); try { await this.setup(); return; } catch {} }
+    setHrUi('', 'Pulsgurt verbinden');
+  }
+};
+
+// Separater Trittfrequenzsensor (Bluetooth "Cycling Speed and Cadence", 0x1816)
+const cad = {
+  connected: false, device: null, last: null, lastChange: 0,
+  async connect() {
+    this.device = await navigator.bluetooth.requestDevice({ filters: [{ services: [CSC] }] });
+    this.device.addEventListener('gattserverdisconnected', () => this.onDisconnect());
+    await this.setup();
+  },
+  async setup() {
+    setCadUi('busy', 'Verbinde…');
+    const s = await this.device.gatt.connect();
+    const c = await (await s.getPrimaryService(CSC)).getCharacteristic(0x2A5B);
+    c.addEventListener('characteristicvaluechanged', e => this.onData(e.target.value));
+    await c.startNotifications();
+    this.last = null; this.lastChange = Date.now();
+    this.connected = true; setCadUi('on', this.device.name || 'Trittfrequenz');
+  },
+  onData(dv) {
+    const f = dv.getUint8(0); let o = 1;
+    if (f & 1) o += 6;                       // Raddaten überspringen
+    if (!(f & 2) || o + 4 > dv.byteLength) return;
+    const revs = dv.getUint16(o, true), t = dv.getUint16(o + 2, true), now = Date.now();
+    if (this.last) {
+      const dr = (revs - this.last.revs + 65536) % 65536, dt = ((t - this.last.t + 65536) % 65536) / 1024;
+      if (dr > 0 && dt > 0) {
+        const rpm = dr / dt * 60;
+        if (rpm < 250) live.cadence = Math.round(rpm);
+        this.lastChange = now;
+      } else if (now - this.lastChange > 3000) live.cadence = 0;
+    }
+    if (!this.last || this.last.revs !== revs) this.last = { revs, t };
+  },
+  async onDisconnect() {
+    this.connected = false; live.cadence = null;
+    for (let i = 1; i <= 10; i++) { setCadUi('busy', `Sensor getrennt – Versuch ${i}…`);
+      await new Promise(r => setTimeout(r, 2000)); try { await this.setup(); return; } catch {} }
+    setCadUi('', 'Trittfrequenzsensor verbinden');
+  }
+};
+const cadSensor = cad;
+
+/* Zwift Click (v1 und v2): + / − Taste steuern die Intensität.
+   Protokoll: Handshake "RideOn" an SyncRx, danach Tasten-Meldungen (Protobuf) per Notify/Indicate. */
+const ZW_SVC_V1 = '00000001-19ca-4651-86e5-fa29dcdd09d1', ZW_SVC_V2 = '0000fc82-0000-1000-8000-00805f9b34fb';
+const ZW_ASYNC = '00000002-19ca-4651-86e5-fa29dcdd09d1', ZW_RX = '00000003-19ca-4651-86e5-fa29dcdd09d1', ZW_TX = '00000004-19ca-4651-86e5-fa29dcdd09d1';
+function pbFields(bytes) {            // minimaler Protobuf-Leser: {feldnummer: wert} (nur Varints)
+  const out = {}; let i = 0;
+  const varint = () => { let v = 0, m = 1, b; do { if (i >= bytes.length) throw 0; b = bytes[i++]; v += (b & 127) * m; m *= 128; } while (b & 128); return v; };
+  try { while (i < bytes.length) { const tag = varint(), f = Math.floor(tag / 8), w = tag & 7;
+    if (w === 0) out[f] = varint(); else if (w === 2) { i += varint(); } else if (w === 1) i += 8; else if (w === 5) i += 4; else break; } } catch {}
+  return out;
+}
+const zclick = {
+  connected: false, device: null, prev: {}, idle: null, held: 0,
+  map: JSON.parse(localStorage.getItem('zclickMap') || '{}'),   // gelernte Tasten (für Click v2)
+  async connect() {
+    this.device = await navigator.bluetooth.requestDevice({
+      filters: [{ namePrefix: 'Zwift Click' }, { manufacturerData: [{ companyIdentifier: 0x094A }] }],
+      optionalServices: [ZW_SVC_V1, ZW_SVC_V2] });
+    this.device.addEventListener('gattserverdisconnected', () => this.onDisconnect());
+    await this.setup();
+  },
+  async setup() {
+    setClickUi('busy', 'Verbinde…');
+    const s = await this.device.gatt.connect();
+    let svc; try { svc = await s.getPrimaryService(ZW_SVC_V1); } catch { svc = await s.getPrimaryService(ZW_SVC_V2); }
+    for (const c of await svc.getCharacteristics()) {
+      if (c.properties.notify || c.properties.indicate) {
+        c.addEventListener('characteristicvaluechanged', e => this.onData(new Uint8Array(e.target.value.buffer)));
+        await c.startNotifications().catch(() => {});
+      }
+    }
+    const rx = await svc.getCharacteristic(ZW_RX), hello = new TextEncoder().encode('RideOn');
+    await (rx.properties.writeWithoutResponse ? rx.writeValueWithoutResponse(hello) : rx.writeValue(hello));
+    this.prev = {}; this.idle = null; this.held = 0; this.connected = true;
+    setClickUi('on', (this.device.name || 'Zwift Click') + ' · + / −');
+  },
+  press(dir) { setInt(dir * 5); beep(dir > 0 ? 1100 : 700, .06); },
+  onData(b) {
+    if (!b.length) return;
+    const type = b[0], f = pbFields(b.subarray(1));
+    if (type === 0x37) {                 // Click v1: Feld 1 = Plus, Feld 2 = Minus, 0 = gedrückt (fehlt = 0)
+      const plus = (f[1] ?? 0) === 0, minus = (f[2] ?? 0) === 0;
+      if (plus && !this.prev.plus) this.press(1);
+      if (minus && !this.prev.minus) this.press(-1);
+      this.prev = { plus, minus }; return;
+    }
+    if (type === 0x23 && f[1] != null) { // Click v2 / Ride: Bitmaske, Bit = 0 heißt gedrückt
+      const v = f[1] >>> 0, pop = x => x.toString(2).replace(/0/g, '').length;
+      if (this.idle == null || pop(v) > pop(this.idle)) this.idle = v;
+      const down = (this.idle & ~v) >>> 0, fresh = (down & ~this.held) >>> 0;
+      this.held = down;
+      if (!fresh) return;
+      const key = String(fresh);
+      if (this.map[key]) { this.press(this.map[key]); return; }
+      // Unbekannte Taste anlernen: zuerst +, dann −
+      const have = Object.values(this.map);
+      const dir = !have.includes(1) ? 1 : !have.includes(-1) ? -1 : null;
+      if (dir == null) return;
+      this.map[key] = dir; localStorage.setItem('zclickMap', JSON.stringify(this.map));
+      this.press(dir);
+      setClickUi('on', dir > 0 ? 'Plus gelernt – jetzt − drücken' : (this.device.name || 'Zwift Click') + ' · + / −');
+      return;
+    }
+    if (type !== 0x19 && type !== 0x15) console.debug('Zwift Click', [...b].map(x => x.toString(16).padStart(2, '0')).join(' '));
+  },
+  async onDisconnect() {
+    this.connected = false;
+    for (let i = 1; i <= 10; i++) { setClickUi('busy', `Click getrennt – Versuch ${i}…`);
+      await new Promise(r => setTimeout(r, 2000)); try { await this.setup(); return; } catch {} }
+    setClickUi('', 'Zwift Click verbinden');
+  }
+};
+function setClickUi(cls, txt) { $('dotClick').className = 'dot ' + cls; $('lblClick').textContent = txt; }
+
+let trainer = null;
+function setCadUi(cls, txt) { $('dotCad').className = 'dot ' + cls; $('lblCad').textContent = txt; }
+function pushPower(p) { live.pBuf.push(p); if (live.pBuf.length > 3) live.pBuf.shift(); }
+function setTrainerUi(cls, txt) { $('dotTrainer').className = 'dot ' + cls; $('lblTrainer').textContent = txt; }
+function setHrUi(cls, txt) { $('dotHr').className = 'dot ' + cls; $('lblHr').textContent = txt; }
+
+/* =========================================================================
+   Fahrt
+   ========================================================================= */
+const ride = { wo: null, running: false, started: false, idx: 0, stepT: 0, elapsed: 0, step: null, intensity: 100,
+  rec: null, laps: [], lapStart: 0, events: [], lastTick: 0 };
+
+function targetAt(step, t) {
+  if (!step) return 0;
+  const [a, b] = step.power; const f = step.duration > 1 ? Math.min(1, t / (step.duration - 1)) : 0;
+  return Math.round((a + (b - a) * f) * ride.intensity / 100);
+}
+function openRide(wo) {
+  Object.assign(ride, { wo, running: false, started: false, idx: 0, stepT: 0, elapsed: 0, step: wo.steps[0], intensity: 100,
+    rec: { t: [], p: [], c: [], h: [], s: [], d: [] }, laps: [], lapStart: 0, events: [], dist: 0 });
+  $('rideTitle').textContent = wo.name; $('btnStart').textContent = '▶ Start';
+  show('viewRide'); updateRideUi(); drawRideChart();
+}
+function nowSec(last) { const n = Math.floor(Date.now() / 1000); return last != null && n <= last ? last + 1 : n; }
+function startPause() {
+  if (!ride.wo) return;
+  if (!trainer) { if (!confirm('Kein Trainer verbunden. Trotzdem starten?')) return; }
+  ride.running = !ride.running;
+  const t = nowSec(ride.rec.t[ride.rec.t.length - 1]);
+  if (ride.running) {
+    if (!ride.started) { ride.started = true; ride.startWall = t; }
+    ride.events.push({ t, type: 'start' }); ride.lastTick = performance.now();
+    if (trainer && trainer.cp) trainer.command([0x07]).catch(() => {});
+    requestWakeLock();
+  } else { ride.events.push({ t, type: 'stop' }); ride.pauseAt = Date.now(); }
+  $('btnStart').textContent = ride.running ? '⏸ Pause' : '▶ Weiter';
+  updatePauseUi();
+  applyTarget();
+}
+const PAUSE_WATT = 50;
+function isPaused() { return ride.started && !ride.running; }
+function applyTarget() { if (trainer && ride.step) trainer.setTarget(isPaused() ? PAUSE_WATT : targetAt(ride.step, ride.stepT)); }
+function updatePauseUi() {
+  const on = isPaused() && !$('viewRide').classList.contains('hidden');
+  $('pauseOverlay').classList.toggle('hidden', !on);
+  if (!on) return;
+  $('pauseTime').textContent = fmt((Date.now() - ride.pauseAt) / 1000);
+  $('pauseInfo').textContent = `Trainingszeit ${fmt(ride.elapsed)} · danach: ${ride.step.name} (noch ${fmt(ride.step.duration - ride.stepT)})`;
+}
+function closeLap() {
+  const r = ride.rec; if (r.t.length > ride.lapStart) ride.laps.push({ from: ride.lapStart, to: r.t.length, name: ride.step.name, stepIdx: ride.idx });
+  ride.lapStart = r.t.length;
+}
+function gotoStep(i) {
+  if (i < 0) i = 0;
+  if (ride.started) closeLap();
+  if (i >= ride.wo.steps.length) { finishRide(); return; }
+  ride.elapsed = ride.wo.steps.slice(0, i).reduce((s, x) => s + x.duration, 0);
+  ride.idx = i; ride.step = ride.wo.steps[i]; ride.stepT = 0; beep(880, .15);
+  applyTarget(); updateRideUi();
+}
+function tick() {
+  const r = ride.rec;
+  const t = nowSec(r.t[r.t.length - 1]);
+  const spd = live.speed != null ? live.speed : null;
+  if (spd != null) ride.dist += spd / 3.6;
+  r.t.push(t); r.p.push(live.power); r.c.push(live.cadence != null ? Math.round(live.cadence) : null);
+  r.h.push(live.hr); r.s.push(spd); r.d.push(ride.dist);
+  ride.stepT++; ride.elapsed++;
+  const left = ride.step.duration - ride.stepT;
+  if (left > 0 && left <= 3) beep(660, .08);
+  if (ride.stepT >= ride.step.duration) { gotoStep(ride.idx + 1); return; }
+  applyTarget();
+  if (r.t.length % 15 === 0) saveDraft();
+}
+setInterval(() => {
+  if (cad.connected && Date.now() - cad.lastChange > 3000) live.cadence = 0;   // aufgehört zu treten
+  if (ride.running) {
+    const now = performance.now();
+    while (ride.running && now - ride.lastTick >= 1000) { ride.lastTick += 1000; tick(); }
+  }
+  if ($('viewRide').classList.contains('hidden') === false) { updateRideUi(); drawRideChart(); }
+  updatePauseUi();
+}, 250);
+
+function updateRideUi() {
+  const st = ride.step; if (!st) return;
+  $('stepName').textContent = st.name; $('stepText').textContent = st.text || '';
+  $('stepRemain').textContent = fmt(st.duration - ride.stepT);
+  $('stepBar').style.width = (100 * ride.stepT / st.duration) + '%';
+  const tgt = targetAt(st, ride.stepT); $('vTarget').textContent = tgt;
+  const p3 = live.pBuf.length && live.power != null ? Math.round(avg(live.pBuf)) : null;
+  const pv = $('vPower'); pv.textContent = p3 ?? '–';
+  pv.className = 'val ' + (p3 == null ? '' : Math.abs(p3 - tgt) <= Math.max(10, tgt * .05) ? 'ok' : p3 < tgt ? 'low' : 'high');
+  $('ergState').textContent = trainer ? (trainer.erg ? '· ERG' : '· manuell') : '';
+  const cv = $('vCad'); const cad = live.cadence != null ? Math.round(live.cadence) : null; cv.textContent = cad ?? '–';
+  const ci = cadInfo(st.cadence); let cadState = '';
+  if (ci) {
+    $('vCadTarget').textContent = ci.single ? ci.target : `${ci.min}–${ci.max}`;
+    if (cad != null) cadState = cad < ci.lo ? 'low' : cad > ci.hi ? 'high' : 'ok';
+    cv.className = 'val ' + (cadState === 'ok' ? 'ok' : cadState ? 'bad' : '');
+  } else { $('vCadTarget').textContent = 'frei'; cv.className = 'val'; }
+  // Hinweis erst, wenn die Abweichung 2 s anhält – verhindert Flackern an der Grenze
+  if (ride.running && (cadState === 'low' || cadState === 'high')) {
+    if (ride.cadOut !== cadState) { ride.cadOut = cadState; ride.cadOutSince = Date.now(); }
+  } else ride.cadOut = null;
+  $('cadHint').textContent = ride.cadOut && Date.now() - ride.cadOutSince >= 2000
+    ? (ride.cadOut === 'low' ? '⬆ Schneller treten!' : '⬇ Langsamer treten!') : '';
+  $('vHr').textContent = live.hr ?? '–';
+  const ha = avg(ride.rec.h); $('vHrAvg').textContent = ha ? Math.round(ha) : '–';
+  $('vElapsed').textContent = fmt(ride.elapsed); $('vTotalRemain').textContent = fmt(ride.wo.total - ride.elapsed);
+  $('vIntensity').textContent = ride.intensity + ' %';
+  const nx = ride.wo.steps[ride.idx + 1];
+  $('nextStep').innerHTML = nx ? `Als Nächstes: <b>${esc(nx.name)}</b> · ${fmt(nx.duration)} · ${pwrLabel(nx.power)}${nx.cadence ? ' · ' + nx.cadence[2] + ' U/min' : ''}` : 'Letztes Intervall 💪';
+}
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const pwrLabel = p => p[0] === p[1] ? `${Math.round(p[0] * ride.intensity / 100)} W` : `${Math.round(p[0] * ride.intensity / 100)}→${Math.round(p[1] * ride.intensity / 100)} W`;
+
+/* =========================================================================
+   Diagramme
+   ========================================================================= */
+function zoneColor(w) {
+  const ftp = settings.ftp || 200, r = w / ftp, cs = getComputedStyle(document.documentElement);
+  const z = r < .55 ? 1 : r < .76 ? 2 : r < .91 ? 3 : r < 1.06 ? 4 : r < 1.21 ? 5 : 6;
+  return cs.getPropertyValue('--z' + z).trim();
+}
+function prepCanvas(cv) {
+  const dpr = window.devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
+  if (cv.width !== w * dpr || cv.height !== h * dpr) { cv.width = w * dpr; cv.height = h * dpr; }
+  const ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h); return [ctx, w, h];
+}
+function drawProfile(cv, steps, opts = {}) {
+  const [ctx, w, h] = prepCanvas(cv); if (!w) return;
+  const k = (opts.intensity || 100) / 100;
+  const total = steps.reduce((s, x) => s + x.duration, 0);
+  const peak = Math.max(...steps.map(s => Math.max(...s.power))) * k;
+  const ymax = Math.max(peak * 1.25, opts.ymax || 0, 100), pad = opts.pad || 0;
+  const X = t => t / total * w, Y = p => h - pad - p / ymax * (h - pad * 2);
+  let t = 0;
+  steps.forEach((s, i) => {
+    const a = s.power[0] * k, b = s.power[1] * k;
+    ctx.globalAlpha = opts.idx == null ? .9 : i === opts.idx ? .95 : .45;
+    ctx.fillStyle = zoneColor((a + b) / 2);
+    ctx.beginPath(); ctx.moveTo(X(t), h); ctx.lineTo(X(t), Y(a)); ctx.lineTo(X(t + s.duration), Y(b));
+    ctx.lineTo(X(t + s.duration), h); ctx.closePath(); ctx.fill();
+    t += s.duration;
+  });
+  ctx.globalAlpha = 1;
+  return { X, Y, total };
+}
+function drawRideChart() {
+  const cv = $('rideChart'); if (!ride.wo) return;
+  const r = drawProfile(cv, ride.wo.steps, { idx: ride.idx, intensity: ride.intensity, pad: 6,
+    ymax: Math.max(0, ...ride.rec.p.filter(x => x != null)) * 1.05 });
+  if (!r) return;
+  const ctx = cv.getContext('2d'); const { X, Y } = r;
+  // Ist-Leistung (Zeitachse = Workoutzeit pro Sample, Intervallgrenzen berücksichtigt)
+  ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5; ctx.beginPath();
+  let started = false; const off = lapOffsets();
+  ride.rec.p.forEach((p, i) => { if (p == null) { started = false; return; } const x = X(off[i]);
+    started ? ctx.lineTo(x, Y(p)) : ctx.moveTo(x, Y(p)); started = true; });
+  ctx.stroke();
+  const cx = X(ride.elapsed); ctx.strokeStyle = '#ffb547'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(cx, 0); ctx.lineTo(cx, cv.clientHeight); ctx.stroke();
+}
+// Ordnet jedem Sample seine Position im Workout zu (wichtig, wenn Intervalle übersprungen wurden)
+function lapOffsets() {
+  const n = ride.rec.p.length, off = new Array(n); let li = 0;
+  const laps = ride.laps.concat([{ from: ride.lapStart, to: n, name: ride.step && ride.step.name, cur: true }]);
+  laps.forEach((l, k) => {
+    const idx = l.cur ? ride.idx : l.stepIdx;
+    const base = idx != null ? ride.wo.steps.slice(0, idx).reduce((s, x) => s + x.duration, 0) : null;
+    for (let i = l.from; i < l.to; i++) off[i] = base != null ? base + (i - l.from) : i;
+  });
+  return off;
+}
+
+/* =========================================================================
+   Ende, Zusammenfassung, Verlauf
+   ========================================================================= */
+function summarize(rec, laps) {
+  const n = rec.t.length;
+  const p = rec.p.map(x => x ?? 0);
+  const kj = p.reduce((s, x) => s + x, 0) / 1000;
+  return {
+    duration: n, wall: n ? rec.t[n - 1] - rec.t[0] + 1 : 0,
+    avgP: avg(rec.p), maxP: max(rec.p), np: normPower(p), avgC: avg(rec.c.filter(x => x > 0)), maxC: max(rec.c),
+    avgH: avg(rec.h), maxH: max(rec.h), kj, kcal: kj, dist: rec.d[n - 1] || 0, avgS: avg(rec.s), maxS: max(rec.s), laps: laps.length
+  };
+}
+let lastRide = null;
+function finishRide() {
+  if (ride.started) {
+    ride.running = false; closeLap();
+    ride.events.push({ t: nowSec(ride.rec.t[ride.rec.t.length - 1]), type: 'stop' });
+  }
+  if (trainer) trainer.release();
+  releaseWakeLock();
+  if (!ride.started || ride.rec.t.length < 10) { show('viewLib'); renderLib(); store.del('draft'); return; }
+  lastRide = { name: ride.wo.name, rec: ride.rec, laps: ride.laps, events: ride.events, at: Date.now() };
+  const lib = store.get('workouts', []); const w = lib.find(x => x.id === ride.wo.id); if (w) { w.done = true; store.set('workouts', lib); }
+  const hist = store.get('history', []); hist.unshift(lastRide); while (hist.length > 8) hist.pop();
+  while (!store.set('history', hist) && hist.length > 1) hist.pop();
+  store.del('draft');
+  showSummary(lastRide);
+}
+function showSummary(r) {
+  const s = summarize(r.rec, r.laps);
+  $('sumTitle').textContent = r.name;
+  const items = [['Dauer', fmt(s.duration)], ['Ø Leistung', Math.round(s.avgP || 0) + ' W'], ['NP', Math.round(s.np || 0) + ' W'],
+    ['Max Leistung', (s.maxP || 0) + ' W'], ['Arbeit', Math.round(s.kj) + ' kJ'], ['Ø Trittfrequenz', s.avgC ? Math.round(s.avgC) + ' U/min' : '–'],
+    ['Ø Puls', s.avgH ? Math.round(s.avgH) + ' bpm' : '–'], ['Distanz (virtuell)', (s.dist / 1000).toFixed(1) + ' km']];
+  $('sumGrid').innerHTML = items.map(([l, v]) => `<div class="tile"><div class="lbl">${l}</div><div class="val" style="font-size:28px">${v}</div></div>`).join('');
+  artBlob = null; $('artImg').classList.add('hidden'); $('btnArtDl').classList.add('hidden'); $('btnArtShare').classList.add('hidden');
+  $('btnArt').textContent = 'Bild erstellen'; $('artMsg').textContent = '';
+  show('viewSum');
+}
+/* =========================================================================
+   Strava-Bild mit Gemini ("Nano Banana")
+   ========================================================================= */
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const ART = {
+  places: ['einem legendären Alpenpass mit endlosen Serpentinen und Schneefeldern', 'einer Küstenstraße auf Mallorca mit türkisem Meer und Klippen',
+    'Schotterwegen durch die Toskana mit Zypressen und Weinbergen', 'dem Kopfsteinpflaster eines flandrischen Frühjahrsklassikers',
+    'einer Passstraße in den Dolomiten vor gewaltigen Felstürmen', 'einer Wüstenstraße am Grand Canyon bei Sonnenuntergang',
+    'den Lavafeldern Lanzarotes mit Vulkankegeln', 'einer Bergstraße in den Pyrenäen mit Wolken unter sich',
+    'einem norwegischen Fjord mit Wasserfällen', 'einer nächtlichen Großstadt mit Neonlichtern und nassem Asphalt',
+    'der Küste Kaliforniens am Highway 1', 'Kirschblüten-Alleen in Japan mit dem Fuji im Hintergrund', 'dem Mont Ventoux mit kahlem Gipfel und Wetterstation'],
+  styles: ['im Stil eines modernen franko-belgischen Comics (klare Linie, kräftige Farben)', 'als dynamischer Marvel-artiger Superhelden-Comic mit Speedlines',
+    'im Stil eines japanischen Anime-Filmstills', 'als Retro-Comic der 60er Jahre mit Rasterpunkten und Pop-Art-Farben',
+    'als stylischer Graphic-Novel-Panel mit Tusche und Aquarell', 'als 3D-Animationsfilm-Charakter (Pixar-ähnlicher Look)',
+    'als Street-Art-/Graffiti-Comic mit Neonfarben', 'als Vintage-Radsportplakat im Comic-Look'],
+  moments: ['jubelt mit erhobenen Armen am höchsten Punkt der Tour', 'sprintet aus dem Sattel, Gruppe im Windschatten dahinter',
+    'sitzt lässig mit Espresso vor einem Radcafé, das Rad am Tisch angelehnt', 'fährt an der Spitze einer Gruppe mit anderen Rennradfahrern',
+    'macht ein High-Five mit Mitfahrern auf dem Gipfel', 'rollt entspannt mit Sonnenbrille im Haar die Abfahrt hinunter',
+    'posiert stolz neben dem Rennrad an einem Ortsschild', 'zieht im Regen mit wildem Blick an einer Gruppe vorbei'],
+  data: ['auf einem großen Wegweiser- oder Gipfelschild', 'als Kreideschrift auf der Tafel eines Radcafés', 'als Banner über der Straße wie bei einer Tour-Etappe',
+    'aufgemalt auf den Asphalt wie Fan-Schriftzüge bei der Tour de France', 'auf dem Display des Radcomputers groß im Vordergrund',
+    'auf einem Comic-Panel-Infokasten am Bildrand', 'auf einer Startnummer und einem Etappenschild']
+};
+async function shrinkPhoto(blob) {          // auf max. 1024 px verkleinern → JPEG-Data-URL
+  const bmp = await createImageBitmap(blob), k = Math.min(1, 1024 / Math.max(bmp.width, bmp.height));
+  const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+  c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+  return c.toDataURL('image/jpeg', .85);
+}
+function showFace() { const f = store.get('facePhoto', null); $('faceThumb').classList.toggle('hidden', !f); if (f) $('faceThumb').src = f;
+  $('btnFace').textContent = f ? 'Anderes Foto…' : 'Foto auswählen…'; }
+function loadFace() {
+  const f = store.get('facePhoto', null);
+  if (!f) throw new Error('Bitte zuerst unter „Einstellungen“ ein Foto von dir auswählen.');
+  return f.split(',')[1];
+}
+function artStats(r) {
+  const s = summarize(r.rec, r.laps), out = [['Zeit', fmt(s.duration)], ['Ø Leistung', Math.round(s.avgP || 0) + ' W'], ['NP', Math.round(s.np || 0) + ' W'], ['Arbeit', Math.round(s.kj) + ' kJ']];
+  if (s.avgH) out.push(['Puls', Math.round(s.avgH) + ' bpm']);
+  return { s, lines: out };
+}
+function artPrompt(r) {
+  const { s, lines } = artStats(r), ftp = +(settings && settings.ftp) || 0, IF = ftp && s.np ? s.np / ftp : 0;
+  const mood = IF > .95 ? 'völlig ausgepowert, aber triumphierend' : IF > .82 ? 'hart gearbeitet und stolz' : IF ? 'locker, gut gelaunt und entspannt' : 'stolz und gut gelaunt';
+  return `Erstelle ein cooles, hochwertiges Comic-Bild (Hochformat) für einen Strava-Post.
+Hauptfigur: die Person auf dem beigefügten Foto als Rennradfahrer/in im Comic-Stil, mit dem Gesicht der Person auf dem beigefügten Foto – Gesichtszüge, Frisur, Bart/Brille usw. klar wiedererkennbar, aber im Comic-Stil gezeichnet. Moderne Rennrad-Kleidung (Trikot, Bib, Helm, Sonnenbrille), schickes Carbon-Rennrad.
+Szene: Die Figur hat gerade eine epische Tour auf ${pick(ART.places)} hinter sich und ${pick(ART.moments)}. Stimmung: ${mood}. Rennrad-Community-Feeling: andere Radfahrer, Fans oder Café-Gäste im Hintergrund.
+Stil: ${pick(ART.styles)}. Lebendige Farben, cinematische Komposition, viel Atmosphäre, jedes Mal überraschend anders.
+Leistungsdaten gut lesbar und exakt so geschrieben ${pick(ART.data)} in das Bild integrieren:
+"${r.name}"
+${lines.map(([l, v]) => `${l}: ${v}`).join('\n')}
+Die Zahlen müssen exakt stimmen, keine weiteren Zahlen oder Texte erfinden. Kein Wasserzeichen.`;
+}
+let artBlob = null;
+async function makeArt(r) {
+  const key = $('gemKey').value.trim(), model = $('gemModelCustom').value.trim() || $('gemModel').value;
+  if (!store.get('facePhoto', null)) { $('artMsg').textContent = 'Bitte zuerst unter „Einstellungen“ ein Foto von dir auswählen.'; $('btnArt').closest('.card').querySelector('details').open = true; return; }
+  if (!key) { $('artMsg').textContent = 'Bitte zuerst unter „Einstellungen“ den Gemini-API-Schlüssel eintragen.'; $('btnArt').closest('.card').querySelector('details').open = true; return; }
+  $('btnArt').disabled = true; $('artMsg').textContent = 'Erstelle Bild … (dauert meist 10–40 Sekunden)';
+  try {
+    const face = loadFace();
+    const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify({ contents: [{ parts: [{ text: artPrompt(r) }, { inline_data: { mime_type: 'image/jpeg', data: face } }] }],
+        generationConfig: { responseModalities: ['TEXT', 'IMAGE'], imageConfig: { aspectRatio: '4:5' } } }) });
+    const j = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error((j.error && j.error.message) || 'HTTP ' + res.status);
+    const parts = (j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
+    const img = parts.map(p => p.inlineData || p.inline_data).find(Boolean);
+    if (!img) throw new Error('Kein Bild erhalten. ' + (parts.map(p => p.text).filter(Boolean).join(' ') || (j.promptFeedback && j.promptFeedback.blockReason) || ''));
+    let blob = await (await fetch(`data:${img.mimeType || img.mime_type || 'image/png'};base64,${img.data}`)).blob();
+    if ($('artOverlay').checked) blob = await overlayStats(blob, r);
+    artBlob = blob; $('artImg').src = URL.createObjectURL(blob); $('artImg').classList.remove('hidden');
+    $('btnArtDl').classList.remove('hidden');
+    if (navigator.canShare && navigator.canShare({ files: [new File([blob], 'x.png', { type: blob.type })] })) $('btnArtShare').classList.remove('hidden');
+    $('btnArt').textContent = '🎲 Neues Bild'; $('artMsg').textContent = 'Fertig. Nicht zufrieden? „Neues Bild“ würfelt eine andere Szene.';
+  } catch (e) { $('artMsg').textContent = 'Fehler: ' + e.message; }
+  $('btnArt').disabled = false;
+}
+async function overlayStats(blob, r) {
+  const bmp = await createImageBitmap(blob), c = document.createElement('canvas'); c.width = bmp.width; c.height = bmp.height;
+  const g = c.getContext('2d'); g.drawImage(bmp, 0, 0);
+  const { lines } = artStats(r), h = Math.round(c.height * .1), fs = Math.round(h * .32);
+  g.fillStyle = 'rgba(0,0,0,.62)'; g.fillRect(0, c.height - h, c.width, h);
+  g.textAlign = 'center'; g.textBaseline = 'middle'; const w = c.width / lines.length;
+  lines.forEach(([l, v], i) => { const x = w * (i + .5);
+    g.fillStyle = '#aab'; g.font = `600 ${Math.round(fs * .6)}px sans-serif`; g.fillText(l, x, c.height - h * .7);
+    g.fillStyle = '#fff'; g.font = `800 ${fs}px sans-serif`; g.fillText(v, x, c.height - h * .35); });
+  return new Promise(res => c.toBlob(res, 'image/jpeg', .92));
+}
+function artFileName() { return (lastRide ? lastRide.name : 'Fahrt').replace(/[^\wäöüÄÖÜß -]/g, '') + (artBlob.type.includes('png') ? '.png' : '.jpg'); }
+
+function saveDraft() {
+  if (!ride.started) return;
+  store.set('draft', { name: ride.wo.name, rec: ride.rec, laps: ride.laps.concat(ride.rec.t.length > ride.lapStart ? [{ from: ride.lapStart, to: ride.rec.t.length, name: ride.step.name, stepIdx: ride.idx }] : []),
+    events: ride.events, at: Date.now() });
+}
+
+/* =========================================================================
+   FIT-Encoder (Garmin Activity File)
+   ========================================================================= */
+const FIT_EPOCH = 631065600;
+const BT = { enum: [0x00, 1, 0xFF], uint8: [0x02, 1, 0xFF], uint16: [0x84, 2, 0xFFFF], uint32: [0x86, 4, 0xFFFFFFFF], uint32z: [0x8C, 4, 0] };
+const CRC_T = [0x0000, 0xCC01, 0xD801, 0x1400, 0xF001, 0x3C00, 0x2800, 0xE401, 0xA001, 0x6C00, 0x7800, 0xB401, 0x5000, 0x9C01, 0x8801, 0x4400];
+function fitCrc(bytes, crc = 0) {
+  for (const b of bytes) {
+    let t = CRC_T[crc & 0xF]; crc = (crc >> 4) & 0x0FFF; crc = crc ^ t ^ CRC_T[b & 0xF];
+    t = CRC_T[crc & 0xF]; crc = (crc >> 4) & 0x0FFF; crc = crc ^ t ^ CRC_T[(b >> 4) & 0xF];
+  }
+  return crc;
+}
+class FitWriter {
+  constructor() { this.b = []; this.defs = {}; }
+  put(v, n) { for (let i = 0; i < n; i++) { this.b.push(v & 0xFF); v = Math.floor(v / 256); } }
+  define(local, global, fields) {
+    this.b.push(0x40 | local, 0, 0); this.put(global, 2); this.b.push(fields.length);
+    for (const [num, type] of fields) this.b.push(num, BT[type][1], BT[type][0]);
+    this.defs[local] = fields;
+  }
+  data(local, values) {
+    this.b.push(local & 0x0F);
+    this.defs[local].forEach(([, type], i) => {
+      const [, size, inv] = BT[type]; let v = values[i];
+      if (v == null || !isFinite(v)) v = inv; else v = Math.max(0, Math.min(inv - 1, Math.round(v)));
+      this.put(v, size);
+    });
+  }
+  bytes() {
+    const h = [14, 0x20]; const hp = []; this.put.call({ b: hp, put: this.put }, 2132, 2);
+    const size = []; this.put.call({ b: size, put: this.put }, this.b.length, 4);
+    const header = h.concat(hp, size, [0x2E, 0x46, 0x49, 0x54]);
+    const hc = fitCrc(header); header.push(hc & 0xFF, hc >> 8);
+    const all = header.concat(this.b); const c = fitCrc(all); all.push(c & 0xFF, c >> 8);
+    return new Uint8Array(all);
+  }
+}
+function buildFit(r) {
+  const rec = r.rec, n = rec.t.length, F = t => t - FIT_EPOCH;
+  const s = summarize(rec, r.laps), t0 = rec.t[0], tEnd = rec.t[n - 1];
+  const w = new FitWriter();
+  w.define(0, 0, [[0, 'enum'], [1, 'uint16'], [2, 'uint16'], [3, 'uint32z'], [4, 'uint32']]);
+  w.data(0, [4, 255, 1, 20251210, F(t0)]);
+  w.define(1, 21, [[253, 'uint32'], [0, 'enum'], [1, 'enum']]);
+  w.define(2, 20, [[253, 'uint32'], [7, 'uint16'], [4, 'uint8'], [3, 'uint8'], [6, 'uint16'], [5, 'uint32']]);
+  w.define(3, 19, [[253, 'uint32'], [2, 'uint32'], [7, 'uint32'], [8, 'uint32'], [9, 'uint32'], [11, 'uint16'],
+    [15, 'uint8'], [16, 'uint8'], [17, 'uint8'], [18, 'uint8'], [19, 'uint16'], [20, 'uint16'],
+    [0, 'enum'], [1, 'enum'], [24, 'enum'], [25, 'enum'], [39, 'enum'], [254, 'uint16']]);
+  const evs = (r.events && r.events.length ? r.events : [{ t: t0, type: 'start' }, { t: tEnd, type: 'stop' }]);
+  let ei = 0;
+  const flushEvents = upto => { while (ei < evs.length && evs[ei].t <= upto) { const e = evs[ei++];
+    w.data(1, [F(e.t), 0, e.type === 'start' ? 0 : 4]); } };
+  let lapIdx = 0; const laps = r.laps.length ? r.laps : [{ from: 0, to: n }];
+  for (let i = 0; i < n; i++) {
+    flushEvents(rec.t[i]);
+    const sp = rec.s[i] != null ? rec.s[i] / 3.6 * 1000 : null;
+    w.data(2, [F(rec.t[i]), rec.p[i], rec.c[i], rec.h[i], sp, rec.d[i] != null ? rec.d[i] * 100 : null]);
+    while (lapIdx < laps.length && laps[lapIdx].to - 1 === i) {
+      const l = laps[lapIdx]; const sl = k => rec[k].slice(l.from, l.to);
+      const pp = sl('p'), st = rec.t[l.from], et = rec.t[l.to - 1];
+      const dist = (rec.d[l.to - 1] || 0) - (l.from ? rec.d[l.from - 1] || 0 : 0);
+      w.data(3, [F(et), F(st), (et - st + 1) * 1000, (l.to - l.from) * 1000, dist * 100,
+        pp.reduce((a, x) => a + (x || 0), 0) / 1000, avg(sl('h')), max(sl('h')), avg(sl('c').filter(x => x > 0)), max(sl('c')),
+        avg(pp), max(pp), 9, 1, 0, 2, 6, lapIdx]);
+      lapIdx++;
+    }
+  }
+  flushEvents(Infinity);
+  w.define(4, 18, [[253, 'uint32'], [2, 'uint32'], [7, 'uint32'], [8, 'uint32'], [9, 'uint32'], [11, 'uint16'],
+    [14, 'uint16'], [15, 'uint16'], [16, 'uint8'], [17, 'uint8'], [18, 'uint8'], [19, 'uint8'], [20, 'uint16'], [21, 'uint16'],
+    [34, 'uint16'], [25, 'uint16'], [26, 'uint16'], [0, 'enum'], [1, 'enum'], [5, 'enum'], [6, 'enum'], [254, 'uint16']]);
+  w.data(4, [F(tEnd), F(t0), (tEnd - t0 + 1) * 1000, n * 1000, s.dist * 100, s.kcal,
+    s.avgS != null ? s.avgS / 3.6 * 1000 : null, s.maxS != null ? s.maxS / 3.6 * 1000 : null,
+    s.avgH, s.maxH, s.avgC, s.maxC, s.avgP, s.maxP, s.np, 0, laps.length, 8, 1, 2, 6, 0]);
+  w.define(5, 34, [[253, 'uint32'], [0, 'uint32'], [1, 'uint16'], [2, 'enum'], [3, 'enum'], [4, 'enum'], [5, 'uint32']]);
+  const tz = -new Date(tEnd * 1000).getTimezoneOffset() * 60;
+  w.data(5, [F(tEnd), n * 1000, 1, 0, 26, 1, F(tEnd) + tz]);
+  return w.bytes();
+}
+function downloadFit(r) {
+  const blob = new Blob([buildFit(r)], { type: 'application/octet-stream' });
+  const d = new Date(r.rec.t[0] * 1000);
+  const name = `${d.toISOString().slice(0, 10)}_${r.name.replace(/[^\wäöüÄÖÜß-]+/g, '_')}.fit`;
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+
+/* =========================================================================
+   Bibliothek (UI)
+   ========================================================================= */
+const settings = store.get('settings', { ftp: 200 });
+function renderLib() {
+  const lib = store.get('workouts', []);
+  lib.sort((a, b) => (a.done - b.done) || String(a.date || '9999').localeCompare(String(b.date || '9999')) || a.addedAt - b.addedAt);
+  const el = $('libList');
+  if (!lib.length) { el.innerHTML = '<p class="muted">Noch keine Trainings. Füge oben ein Workout von Claude ein – oder lade das Beispiel: <button id="btnSample">Beispiel laden</button></p>';
+    $('btnSample').onclick = () => { $('importText').value = SAMPLE; doImport(); }; return; }
+  el.innerHTML = lib.map(w => `<div class="wo" data-id="${w.id}">
+      <div><h3>${esc(w.name)} ${w.done ? '<span class="badge done">erledigt</span>' : ''}</h3>
+        <div class="muted small">${w.date ? esc(w.date) + ' · ' : ''}${fmt(w.total)} · ${w.steps.length} Intervalle${w.description ? ' · ' + esc(w.description) : ''}</div></div>
+      <div class="row"><button class="primary" data-act="ride">Fahren</button><button data-act="del" title="Löschen">🗑</button></div>
+      <canvas></canvas></div>`).join('');
+  el.querySelectorAll('.wo').forEach(div => {
+    const w = lib.find(x => x.id === div.dataset.id);
+    requestAnimationFrame(() => drawProfile(div.querySelector('canvas'), w.steps));
+    div.querySelector('[data-act=ride]').onclick = () => openRide(w);
+    div.querySelector('[data-act=del]').onclick = () => { if (confirm(`"${w.name}" löschen?`)) {
+      store.set('workouts', store.get('workouts', []).filter(x => x.id !== w.id)); renderLib(); } };
+  });
+}
+function renderHist() {
+  const h = store.get('history', []);
+  $('histList').innerHTML = h.length ? h.map((r, i) => { const s = summarize(r.rec, r.laps);
+    return `<div class="row" style="justify-content:space-between;padding:6px 0;border-top:1px solid var(--line)">
+      <span>${new Date(r.rec.t[0] * 1000).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })} · <b>${esc(r.name)}</b> · ${fmt(s.duration)} · Ø ${Math.round(s.avgP || 0)} W</span>
+      <button data-i="${i}">FIT ⬇</button></div>`; }).join('') : '<span class="muted">Noch keine Fahrten.</span>';
+  $('histList').querySelectorAll('button').forEach(b => b.onclick = () => downloadFit(h[+b.dataset.i]));
+}
+function doImport() {
+  const msg = $('importMsg');
+  try {
+    const ws = parseWorkouts($('importText').value);
+    const lib = store.get('workouts', []); lib.push(...ws); store.set('workouts', lib);
+    msg.className = 'small'; msg.style.color = 'var(--ok)';
+    msg.textContent = `✓ ${ws.length} Training${ws.length > 1 ? 's' : ''} importiert: ${ws.map(w => w.name).join(', ')}`;
+    $('importText').value = ''; renderLib();
+  } catch (e) { msg.className = 'small err'; msg.style.color = ''; msg.textContent = 'Fehler: ' + e.message; }
+}
+function show(id) { ['viewLib', 'viewRide', 'viewSum'].forEach(v => $(v).classList.toggle('hidden', v !== id));
+  updatePauseUi();
+  if (id === 'viewLib') { renderLib(); renderHist(); } window.scrollTo(0, 0); }
+
+/* =========================================================================
+   Sonstiges: Ton, Wake-Lock
+   ========================================================================= */
+let actx = null;
+function beep(f, d) { try { actx = actx || new AudioContext(); const o = actx.createOscillator(), g = actx.createGain();
+  o.frequency.value = f; g.gain.value = .15; o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + d); } catch {} }
+let wakeLock = null;
+async function requestWakeLock() { try { if (!wakeLock && navigator.wakeLock) { wakeLock = await navigator.wakeLock.request('screen');
+  wakeLock.addEventListener('release', () => wakeLock = null); } } catch {} }
+function releaseWakeLock() { try { wakeLock && wakeLock.release(); } catch {} wakeLock = null; }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ride.running) requestWakeLock(); });
+
+/* =========================================================================
+   Verdrahtung
+   ========================================================================= */
+const SAMPLE = `{
+  "name": "Beispiel: Sweet Spot 3×8",
+  "description": "Demo-Workout",
+  "steps": [
+    { "name": "Einfahren", "duration": "8:00", "power": [110, 170], "cadence": 90 },
+    { "repeat": 3, "steps": [
+      { "name": "Sweet Spot", "duration": "8:00", "power": 220, "cadence": [88, 95], "text": "Gleichmäßig, ruhiger Oberkörper" },
+      { "name": "Erholung", "duration": "4:00", "power": 130, "cadence": 85 }
+    ]},
+    { "name": "Ausfahren", "duration": "6:00", "power": [140, 100] }
+  ]
+}`;
+
+if (!navigator.bluetooth) { $('noBt').classList.remove('hidden'); $('btnTrainer').disabled = $('btnHr').disabled = $('btnCad').disabled = $('btnClick').disabled = true; }
+$('btnClick').onclick = async () => {
+  if (zclick.connected) { if (confirm('Tasten neu anlernen (zuerst +, dann −)?')) { zclick.map = {}; localStorage.removeItem('zclickMap');
+    setClickUi('on', 'Jetzt + drücken'); } return; }
+  try { await zclick.connect(); } catch (e) { if (e.name !== 'NotFoundError') alert('Zwift Click: ' + e.message); setClickUi('', 'Zwift Click verbinden'); } };
+$('btnCad').onclick = async () => { if (cad.connected) return;
+  try { await cad.connect(); } catch (e) { if (e.name !== 'NotFoundError') alert('Trittfrequenzsensor: ' + e.message); setCadUi('', 'Trittfrequenzsensor verbinden'); } };
+$('btnTrainer').onclick = async () => {
+  if (trainer && trainer.connected && !(trainer instanceof DemoTrainer)) { if (confirm('Trainer trennen?')) { trainer.disconnect(); trainer = null; } return; }
+  if (trainer instanceof DemoTrainer) trainer.disconnect();
+  const t = new Trainer();
+  try { await t.connect(); trainer = t; } catch (e) { if (e.name !== 'NotFoundError') alert('Verbindung fehlgeschlagen: ' + e.message); setTrainerUi('', 'Trainer verbinden'); }
+};
+$('btnHr').onclick = async () => { if (hrm.connected) return;
+  try { await hrm.connect(); } catch (e) { if (e.name !== 'NotFoundError') alert('Pulsgurt: ' + e.message); setHrUi('', 'Pulsgurt verbinden'); } };
+$('btnDemo').onclick = () => {
+  if (trainer instanceof DemoTrainer) { trainer.disconnect(); trainer = null; setTrainerUi('', 'Trainer verbinden'); $('btnDemo').textContent = 'Demo'; return; }
+  if (trainer) trainer.disconnect();
+  trainer = new DemoTrainer(); setTrainerUi('on', 'Demo-Trainer · ERG'); $('btnDemo').textContent = 'Demo aus';
+  if (ride.step) applyTarget();
+};
+$('btnImport').onclick = doImport;
+$('btnPaste').onclick = async () => { try { $('importText').value = await navigator.clipboard.readText(); doImport(); } catch { alert('Zwischenablage nicht lesbar – bitte mit Strg/⌘+V einfügen.'); } };
+$('btnFile').onclick = () => $('fileInput').click();
+$('fileInput').onchange = async e => { const f = e.target.files[0]; if (f) { $('importText').value = await f.text(); doImport(); } e.target.value = ''; };
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', async e => { e.preventDefault(); const f = e.dataTransfer.files[0]; if (f && !$('viewLib').classList.contains('hidden')) { $('importText').value = await f.text(); doImport(); } });
+$('ftp').value = settings.ftp;
+$('ftp').onchange = () => { settings.ftp = +$('ftp').value || 200; store.set('settings', settings); renderLib(); };
+
+$('btnStart').onclick = startPause;
+$('btnResume').onclick = startPause;
+$('btnPauseStop').onclick = () => { if (confirm('Training beenden und speichern?')) finishRide(); };
+$('btnNext').onclick = () => { if (ride.wo) gotoStep(ride.idx + 1); };
+$('btnPrev').onclick = () => { if (ride.wo) gotoStep(ride.stepT > 5 ? ride.idx : ride.idx - 1); };
+const setInt = d => { ride.intensity = Math.max(50, Math.min(150, ride.intensity + d)); applyTarget(); updateRideUi(); };
+$('btnIntUp').onclick = () => setInt(5); $('btnIntDown').onclick = () => setInt(-5);
+$('btnStop').onclick = () => { if (!ride.started || confirm('Training beenden und speichern?')) finishRide(); };
+$('btnFit').onclick = () => lastRide && downloadFit(lastRide);
+$('btnBack').onclick = () => show('viewLib');
+$('gemKey').value = store.get('gemKey', ''); $('gemModel').value = store.get('gemModel', 'gemini-3-pro-image-preview');
+$('gemModelCustom').value = store.get('gemModelCustom', ''); $('artOverlay').checked = store.get('artOverlay', false);
+$('gemKey').onchange = () => store.set('gemKey', $('gemKey').value.trim());
+$('gemModel').onchange = () => store.set('gemModel', $('gemModel').value);
+$('gemModelCustom').onchange = () => store.set('gemModelCustom', $('gemModelCustom').value.trim());
+$('artOverlay').onchange = () => store.set('artOverlay', $('artOverlay').checked);
+$('btnArt').onclick = () => lastRide && makeArt(lastRide);
+showFace();
+$('btnFace').onclick = () => $('faceInput').click();
+$('faceInput').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try { const d = await shrinkPhoto(f); if (!store.set('facePhoto', d)) throw new Error('Speicher voll'); showFace(); $('artMsg').textContent = 'Foto gespeichert.'; }
+  catch (err) { alert('Foto konnte nicht geladen werden: ' + err.message); } };
+$('btnArtDl').onclick = () => { if (!artBlob) return; const a = document.createElement('a'); a.href = URL.createObjectURL(artBlob); a.download = artFileName(); a.click(); };
+$('btnArtShare').onclick = () => artBlob && navigator.share({ files: [new File([artBlob], artFileName(), { type: artBlob.type })] }).catch(() => {});
+document.addEventListener('keydown', e => {
+  if ($('viewRide').classList.contains('hidden') || e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  if (e.code === 'Space') { e.preventDefault(); startPause(); }
+  else if (e.key === 'ArrowRight') $('btnNext').click(); else if (e.key === 'ArrowLeft') $('btnPrev').click();
+  else if (e.key === 'ArrowUp') setInt(5); else if (e.key === 'ArrowDown') setInt(-5);
+});
+window.addEventListener('beforeunload', e => { if (ride.running) { saveDraft(); e.preventDefault(); e.returnValue = ''; } });
+
+const draft = store.get('draft', null);
+if (draft && draft.rec && draft.rec.t.length >= 10) {
+  $('recoverBox').classList.remove('hidden');
+  $('recoverInfo').textContent = `${draft.name} · ${fmt(draft.rec.t.length)} aufgezeichnet`;
+  $('btnRecover').onclick = () => { if (!draft.events.some(e => e.type === 'stop' && e.t >= draft.rec.t[draft.rec.t.length - 1]))
+      draft.events.push({ t: draft.rec.t[draft.rec.t.length - 1], type: 'stop' });
+    downloadFit(draft); const h = store.get('history', []); h.unshift(draft); store.set('history', h.slice(0, 8));
+    store.del('draft'); $('recoverBox').classList.add('hidden'); renderHist(); };
+  $('btnRecoverDiscard').onclick = () => { store.del('draft'); $('recoverBox').classList.add('hidden'); };
+}
+show('viewLib');
+</script>
+</body>
+</html>
