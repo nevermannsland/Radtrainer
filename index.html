@@ -191,7 +191,7 @@
     <div class="tiles">
       <div class="tile big"><div class="lbl">Leistung (3 s)</div><div class="val" id="vPower">–</div><div class="sub">Ziel <b id="vTarget">–</b> W <span id="ergState"></span></div></div>
       <div class="tile big"><div class="lbl">Trittfrequenz</div><div class="val" id="vCad">–</div><div class="sub">Ziel <b id="vCadTarget">–</b> U/min</div><div class="cad-hint" id="cadHint"></div></div>
-      <div class="tile"><div class="lbl">Herzfrequenz</div><div class="val" id="vHr">–</div><div class="sub">Ø <span id="vHrAvg">–</span> bpm</div></div>
+      <div class="tile"><div class="lbl">Herzfrequenz</div><div class="val" id="vHr">–</div><div class="sub"><span id="hrTargetWrap" class="hidden">Ziel <b id="vHrTarget">–</b> · </span>Ø <span id="vHrAvg">–</span> bpm</div><div class="cad-hint" id="hrHint"></div></div>
       <div class="tile"><div class="lbl">Gesamtzeit</div><div class="val" id="vElapsed">0:00</div><div class="sub">noch <span id="vTotalRemain">–</span></div></div>
     </div>
     <div class="next" id="nextStep"></div>
@@ -409,6 +409,15 @@ function cadInfo(c) {
   return single ? { single: true, target: t, lo: t * 0.95, hi: t * 1.05 }
                 : { single: false, target: t, min: a, max: b, lo: a, hi: b };
 }
+// Herzfrequenz-Vorgabe: Zahl = Ziel (±5 bpm), [min, max] = Bereich. Weglassen = frei.
+function parseHr(v, where) {
+  if (v == null) return null;
+  const ok = x => typeof x === 'number' && x >= 30 && x <= 230;
+  if (ok(v)) return [v - 5, v + 5, v, 1];   // 4. Wert 1 = als Einzelwert angegeben
+  if (Array.isArray(v) && v.length === 2 && v.every(ok) && v[0] <= v[1]) return [v[0], v[1], Math.round((v[0] + v[1]) / 2)];
+  throw new Error(`${where}: "hr" muss eine Pulszahl (bpm) oder [min, max] sein`);
+}
+const hrLabel = h => h[3] ? `${h[2]}` : `${h[0]}–${h[1]}`;
 function flattenSteps(steps, where = 'steps') {
   if (!Array.isArray(steps) || !steps.length) throw new Error(`${where}: keine Intervalle gefunden`);
   const out = [];
@@ -424,6 +433,7 @@ function flattenSteps(steps, where = 'steps') {
         duration: parseDuration(st.duration, w),
         power: parsePower(st.power, w),
         cadence: parseCadence(st.cadence),
+        hr: parseHr(st.hr, w),
         text: st.text || ''
       });
     }
@@ -837,12 +847,22 @@ function updateRideUi() {
   } else ride.cadOut = null;
   $('cadHint').textContent = ride.cadOut && Date.now() - ride.cadOutSince >= 2000
     ? (ride.cadOut === 'low' ? '⬆ Schneller treten!' : '⬇ Langsamer treten!') : '';
-  $('vHr').textContent = live.hr ?? '–';
+  const hv = $('vHr'); hv.textContent = live.hr ?? '–';
+  let hrState = '';
+  if (st.hr) {
+    $('hrTargetWrap').classList.remove('hidden'); $('vHrTarget').textContent = hrLabel(st.hr);
+    if (live.hr != null) hrState = live.hr < st.hr[0] ? 'low' : live.hr > st.hr[1] ? 'high' : 'ok';
+    hv.className = 'val ' + hrState;
+  } else { $('hrTargetWrap').classList.add('hidden'); hv.className = 'val'; }
+  // Puls reagiert träge: Hinweis erst, wenn er 10 s über dem Zielbereich liegt
+  if (ride.running && hrState === 'high') { if (!ride.hrHighSince) ride.hrHighSince = Date.now(); }
+  else ride.hrHighSince = null;
+  $('hrHint').textContent = ride.hrHighSince && Date.now() - ride.hrHighSince >= 10000 ? '⬇ Puls zu hoch – Intensität senken' : '';
   const ha = avg(ride.rec.h); $('vHrAvg').textContent = ha ? Math.round(ha) : '–';
   $('vElapsed').textContent = fmt(ride.elapsed); $('vTotalRemain').textContent = fmt(ride.wo.total - ride.elapsed);
   $('vIntensity').textContent = ride.intensity + ' %';
   const nx = ride.wo.steps[ride.idx + 1];
-  $('nextStep').innerHTML = nx ? `Als Nächstes: <b>${esc(nx.name)}</b> · ${fmt(nx.duration)} · ${pwrLabel(nx.power)}${nx.cadence ? ' · ' + nx.cadence[2] + ' U/min' : ''}` : 'Letztes Intervall 💪';
+  $('nextStep').innerHTML = nx ? `Als Nächstes: <b>${esc(nx.name)}</b> · ${fmt(nx.duration)} · ${pwrLabel(nx.power)}${nx.cadence ? ' · ' + nx.cadence[2] + ' U/min' : ''}${nx.hr ? ' · ♥ ' + hrLabel(nx.hr) + ' bpm' : ''}` : 'Letztes Intervall 💪';
 }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const pwrLabel = p => p[0] === p[1] ? `${Math.round(p[0] * ride.intensity / 100)} W` : `${Math.round(p[0] * ride.intensity / 100)}→${Math.round(p[1] * ride.intensity / 100)} W`;
@@ -1198,8 +1218,8 @@ const SAMPLE = `{
   "steps": [
     { "name": "Einfahren", "duration": "8:00", "power": [110, 170], "cadence": 90 },
     { "repeat": 3, "steps": [
-      { "name": "Sweet Spot", "duration": "8:00", "power": 220, "cadence": [88, 95], "text": "Gleichmäßig, ruhiger Oberkörper" },
-      { "name": "Erholung", "duration": "4:00", "power": 130, "cadence": 85 }
+      { "name": "Sweet Spot", "duration": "8:00", "power": 220, "cadence": [88, 95], "hr": [145, 160], "text": "Gleichmäßig, ruhiger Oberkörper" },
+      { "name": "Erholung", "duration": "4:00", "power": 130, "cadence": 85, "hr": [100, 125] }
     ]},
     { "name": "Ausfahren", "duration": "6:00", "power": [140, 100] }
   ]
