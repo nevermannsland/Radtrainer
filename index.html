@@ -387,6 +387,33 @@ function normPower(p) {
   return Math.pow(acc / n, 0.25);
 }
 
+/* Timer, die auch im Hintergrund-Tab pünktlich laufen.
+   Chrome bremst setTimeout/setInterval in verdeckten Tabs (bis auf 1× pro Minute).
+   Timer in einem Web Worker sind davon nicht betroffen – deshalb läuft der Takt dort
+   und meldet sich per Nachricht. Fallback auf normale Timer, falls kein Worker möglich ist. */
+const bgTimer = (() => {
+  const cbs = new Map(); let nextId = 1, worker = null;
+  try {
+    const src = `const t = {};
+      onmessage = e => { const d = e.data;
+        if (d.type === 'interval') t[d.id] = setInterval(() => postMessage(d.id), d.ms);
+        else if (d.type === 'timeout') t[d.id] = setTimeout(() => { delete t[d.id]; postMessage(d.id); }, d.ms);
+        else { clearInterval(t[d.id]); clearTimeout(t[d.id]); delete t[d.id]; } };`;
+    worker = new Worker(URL.createObjectURL(new Blob([src], { type: 'text/javascript' })));
+    worker.onmessage = e => { const c = cbs.get(e.data); if (!c) return; if (c.once) cbs.delete(e.data); c.fn(); };
+  } catch (e) { console.warn('Kein Worker-Timer, nutze normale Timer', e); worker = null; }
+  const start = (type, fn, ms) => {
+    if (!worker) return type === 'interval' ? setInterval(fn, ms) : setTimeout(fn, ms);
+    const id = nextId++; cbs.set(id, { fn, once: type === 'timeout' }); worker.postMessage({ type, id, ms }); return id;
+  };
+  return {
+    interval: (fn, ms) => start('interval', fn, ms),
+    timeout: (fn, ms) => start('timeout', fn, ms),
+    clear(id) { if (!worker) { clearInterval(id); clearTimeout(id); return; } cbs.delete(id); worker.postMessage({ type: 'clear', id }); }
+  };
+})();
+const sleep = ms => new Promise(r => bgTimer.timeout(r, ms));
+
 /* =========================================================================
    Workout-Format einlesen
    ========================================================================= */
@@ -566,12 +593,12 @@ class Trainer {
   }
   command(bytes) {
     const run = () => new Promise(async (resolve, reject) => {
-      const timer = setTimeout(() => { this.pending = null; reject(new Error('Timeout')); }, 3000);
-      this.pending = { resolve: () => { clearTimeout(timer); resolve(); }, reject: e => { clearTimeout(timer); reject(e); } };
+      const timer = bgTimer.timeout(() => { this.pending = null; reject(new Error('Timeout')); }, 3000);
+      this.pending = { resolve: () => { bgTimer.clear(timer); resolve(); }, reject: e => { bgTimer.clear(timer); reject(e); } };
       try {
         const data = new Uint8Array(bytes);
         if (this.cp.writeValueWithResponse) await this.cp.writeValueWithResponse(data); else await this.cp.writeValue(data);
-      } catch (e) { clearTimeout(timer); this.pending = null; reject(e); }
+      } catch (e) { bgTimer.clear(timer); this.pending = null; reject(e); }
     });
     const p = this.queue.then(run, run); this.queue = p.catch(() => {}); return p;
   }
@@ -590,7 +617,7 @@ class Trainer {
     if (this.manualDisconnect) { setTrainerUi('', 'Trainer verbinden'); return; }
     for (let i = 1; i <= 10; i++) {
       setTrainerUi('busy', `Verbindung verloren – Versuch ${i}…`);
-      await new Promise(r => setTimeout(r, 2000));
+      await sleep(2000);
       try { await this.setup(); return; } catch (e) { console.warn(e); }
     }
     setTrainerUi('', 'Trainer getrennt – neu verbinden');
@@ -600,7 +627,7 @@ class Trainer {
 
 class DemoTrainer {
   constructor() { this.connected = true; this.erg = true; this.target = 100; this.p = 0; this.wantTarget = null;
-    this.iv = setInterval(() => {
+    this.iv = bgTimer.interval(() => {
       const t = this.target || 100;
       this.p += (t - this.p) * 0.35 + (Math.random() - .5) * 12; live.power = Math.max(0, Math.round(this.p)); pushPower(live.power);
       const cad = ride.step && ride.step.cadence ? ride.step.cadence[2] : 88;
@@ -610,7 +637,7 @@ class DemoTrainer {
     }, 1000); }
   setTarget(w) { this.target = w; this.wantTarget = w; }
   release() {}
-  disconnect() { clearInterval(this.iv); this.connected = false; live.power = live.speed = null;
+  disconnect() { bgTimer.clear(this.iv); this.connected = false; live.power = live.speed = null;
     if (!cadSensor.connected) live.cadence = null; if (!hrm.connected) live.hr = null; }
 }
 
@@ -633,7 +660,7 @@ const hrm = {
   async onDisconnect() {
     this.connected = false; live.hr = null;
     for (let i = 1; i <= 10; i++) { setHrUi('busy', `Puls getrennt – Versuch ${i}…`);
-      await new Promise(r => setTimeout(r, 2000)); try { await this.setup(); return; } catch {} }
+      await sleep(2000); try { await this.setup(); return; } catch {} }
     setHrUi('', 'Pulsgurt verbinden');
   }
 };
@@ -673,7 +700,7 @@ const cad = {
   async onDisconnect() {
     this.connected = false; live.cadence = null;
     for (let i = 1; i <= 10; i++) { setCadUi('busy', `Sensor getrennt – Versuch ${i}…`);
-      await new Promise(r => setTimeout(r, 2000)); try { await this.setup(); return; } catch {} }
+      await sleep(2000); try { await this.setup(); return; } catch {} }
     setCadUi('', 'Trittfrequenzsensor verbinden');
   }
 };
@@ -747,7 +774,7 @@ const zclick = {
   async onDisconnect() {
     this.connected = false;
     for (let i = 1; i <= 10; i++) { setClickUi('busy', `Click getrennt – Versuch ${i}…`);
-      await new Promise(r => setTimeout(r, 2000)); try { await this.setup(); return; } catch {} }
+      await sleep(2000); try { await this.setup(); return; } catch {} }
     setClickUi('', 'Zwift Click verbinden');
   }
 };
@@ -828,12 +855,14 @@ function tick() {
   applyTarget();
   if (r.t.length % 15 === 0) saveDraft();
 }
-setInterval(() => {
+// Haupttakt über den Worker-Timer: läuft auch weiter, wenn der Tab verdeckt ist.
+bgTimer.interval(() => {
   if (cad.connected && Date.now() - cad.lastChange > 3000) live.cadence = 0;   // aufgehört zu treten
   if (ride.running) {
     const now = performance.now();
     while (ride.running && now - ride.lastTick >= 1000) { ride.lastTick += 1000; tick(); }
   }
+  if (document.hidden) return;   // unsichtbar: aufzeichnen und steuern ja, zeichnen nein
   if ($('viewRide').classList.contains('hidden') === false) { updateRideUi(); drawRideChart(); }
   updatePauseUi();
 }, 250);
